@@ -6,3 +6,6 @@ dist/
 .wrangler/
 dist-web/
 .dev.vars
+
+# Past matura papers and their renders: copyrighted, local and cloud only (scripts/matura).
+matura-data/

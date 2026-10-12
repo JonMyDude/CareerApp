@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, shell } from 'electron'
 import type { FrameColors } from '@shared/types'
-import { attachWindow, refreshBackground, showMainWindow, startsHidden } from './background'
+import { appIconPath, attachWindow, refreshBackground, showMainWindow, startsHidden } from './background'
 import { registerIpcHandlers } from './ipc'
 import { startReminders } from './reminder'
 import { loadWindowTheme, TITLE_BAR_HEIGHT } from './windowTheme'
@@ -17,9 +17,8 @@ function createWindow(theme: FrameColors): void {
     show: false,
     autoHideMenuBar: true,
     // Windows wants a real .ico for the window/taskbar icon — a PNG is accepted
-    // by Electron but does not reliably reach the taskbar button. Packaged
-    // builds get it from the .exe that electron-builder stamps.
-    ...(isDev ? { icon: join(__dirname, '../../build/icon.ico') } : {}),
+    // by Electron but does not reliably reach the taskbar button.
+    icon: appIconPath(),
     // No native title bar: its icon and "Career App" text go, and Electron
     // draws just the three caption buttons over the top-right of the page, in
     // the app's theme colours. The in-app header is the drag handle.
@@ -31,7 +30,7 @@ function createWindow(theme: FrameColors): void {
       height: TITLE_BAR_HEIGHT
     },
     // The last theme's --app-bg, so the window doesn't flash light before paint.
-    backgroundColor: theme.appBg,
+    backgroundColor: theme.background,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       // The three settings that keep the renderer sandboxed from Node.
@@ -104,13 +103,6 @@ if (!app.requestSingleInstanceLock()) {
     await refreshBackground()
     createWindow(await loadWindowTheme())
     startReminders()
-
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) void loadWindowTheme().then(createWindow)
-    })
   })
-
-  app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') app.quit()
-  })
+  // No 'window-all-closed' handler: Electron's default quits once the last window closes.
 }

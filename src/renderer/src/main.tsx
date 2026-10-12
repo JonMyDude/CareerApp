@@ -9,6 +9,8 @@ import { system } from './theme/system'
 // Bundled into the app: the CSP allows no remote fonts, and the page fetches
 // nothing but its own cloud API.
 import '@fontsource-variable/archivo'
+// The serif of the Notes tab's titles and headings, with its optical sizes.
+import '@fontsource-variable/newsreader/opsz.css'
 import './theme/theme.css'
 
 const container = document.getElementById('root')

@@ -10,10 +10,7 @@ export default defineConfig({
   root: 'src/renderer',
   plugins: [react()],
   resolve: {
-    alias: {
-      '@renderer': resolve('src/renderer/src'),
-      '@shared': resolve('src/shared')
-    }
+    alias: { '@shared': resolve('src/shared') }
   },
   build: { outDir: resolve('dist-web'), emptyOutDir: true }
 })

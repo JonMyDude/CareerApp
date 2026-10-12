@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same flame in greys: today's quiz isn't done yet, or the streak broke. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#FF3A404A"
+        android:pathData="M24,46 C15.2,46 8,39.3 8,30.5 C8,23 12.5,17.5 17,13 C17.5,17 19.5,20 22.5,21 C22,13.5 25.5,6.5 31,2 C31.5,9 37,13.5 39,20 C40,23 40,26.5 40,30.5 C40,39.3 32.8,46 24,46 Z" />
+    <path
+        android:fillColor="#FF525A67"
+        android:pathData="M24,42 C19,42 15,38.4 15,33.6 C15,29.4 17.6,26 20.5,23 C21.2,25.6 22.8,27.4 25,28 C25,24.6 26.8,21.4 29.5,19.5 C31.6,22.6 33,27 33,33.6 C33,38.4 29,42 24,42 Z" />
+</vector>

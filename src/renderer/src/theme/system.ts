@@ -28,6 +28,7 @@ const config = defineConfig({
           accentSubtle: { value: 'var(--app-accent-subtle)' },
           accentMuted: { value: 'var(--app-accent-muted)' },
           accentFg: { value: 'var(--app-accent-fg)' },
+          brandPink: { value: 'var(--app-brand-pink)' },
           danger: { value: 'var(--app-danger)' },
           dangerHover: { value: 'var(--app-danger-hover)' },
           dangerSubtle: { value: 'var(--app-danger-subtle)' },
@@ -39,7 +40,12 @@ const config = defineConfig({
           railHoverBg: { value: 'var(--app-rail-hover-bg)' },
           railIcon: { value: 'var(--app-rail-icon)' },
           railActiveBg: { value: 'var(--app-rail-active-bg)' },
-          switchKnob: { value: 'var(--app-switch-knob)' }
+          barBg: { value: 'var(--app-bar-bg)' },
+          switchKnob: { value: 'var(--app-switch-knob)' },
+          paper: { value: 'var(--app-paper)' },
+          notePaper: { value: 'var(--app-note-paper)' },
+          noteSidebar: { value: 'var(--app-note-sidebar)' },
+          board: { value: 'var(--app-board)' }
         }
       },
       fonts: {

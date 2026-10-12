@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Box, Button, Flex, Stack, Text } from '@chakra-ui/react'
 import { LuHistory, LuPlay } from 'react-icons/lu'
 import { card, primaryButton, secondaryButton } from '../theme/styles'
-import Dropdown from './Dropdown'
+import { LabelledDropdown as Select } from './Dropdown'
 import Page from './Page'
 import {
   DIFFICULTY_LABELS,
@@ -13,50 +13,18 @@ import {
   allSubjects,
   subjectsFor
 } from '@shared/curriculum'
-import type { QuizStats } from '@shared/types'
-import { countMistakes } from '../lib/quizStats'
-import { loadQuizSelection, saveQuizSelection, type QuizSelection } from '../store/quizPrefs'
+import type { QuestionRequest } from '@shared/types'
+import { countMistakes, useQuizStats } from '../lib/quizStats'
+import { loadQuizSelection, saveQuizSelection } from '../store/quizPrefs'
 import QuizStatsPanel from './QuizStatsPanel'
 
 interface Props {
-  onStart: (selection: QuizSelection) => void
+  onStart: (selection: QuestionRequest) => void
   /** Re-ask past mistakes for this selection — no AI call. */
-  onReview: (selection: QuizSelection) => void
+  onReview: (selection: QuestionRequest) => void
 }
 
 const RANDOM_OPTION = { value: RANDOM, label: 'Naključno' }
-
-/** A labelled dropdown — the option lists are fixed, so there is nothing to search. */
-function Select({
-  label,
-  value,
-  options,
-  onChange,
-  placeholder
-}: {
-  label: string
-  value: string
-  options: { value: string; label: string }[]
-  onChange: (value: string) => void
-  placeholder?: string
-}): React.JSX.Element {
-  return (
-    <Box>
-      <Text fontSize="13px" fontWeight="600" color="app.textMuted" mb="1.5">
-        {label}
-      </Text>
-      <Dropdown
-        label={label}
-        h="40px"
-        bg="app.surfaceSubtle"
-        value={value}
-        options={options}
-        onChange={onChange}
-        placeholder={placeholder}
-      />
-    </Box>
-  )
-}
 
 export default function QuizSetup({ onStart, onReview }: Props): React.JSX.Element {
   // Restored from the last session, so the app opens where you left it.
@@ -65,19 +33,8 @@ export default function QuizSetup({ onStart, onReview }: Props): React.JSX.Eleme
   const [predmet, setPredmet] = useState(saved.predmet)
   const [tezavnost, setTezavnost] = useState(saved.tezavnost)
   const [stevilo, setStevilo] = useState(saved.stevilo)
-  const [stats, setStats] = useState<QuizStats | null>(null)
-
   // Fresh on every visit to the setup screen, so a finished round shows up.
-  useEffect(() => {
-    let current = true
-    window.api.questions
-      .stats()
-      .then((next) => current && setStats(next))
-      .catch(() => {})
-    return () => {
-      current = false
-    }
-  }, [])
+  const stats = useQuizStats('setup')
 
   // Persist on every change, not only on start — the settings should survive
   // even if the app is closed from the setup screen.

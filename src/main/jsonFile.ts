@@ -1,13 +1,7 @@
 import { promises as fs } from 'node:fs'
 import { dirname } from 'node:path'
 
-export { createQueue } from '@shared/queue'
-
-/**
- * The file pattern every store in main follows, in one place for new files.
- * (daily.ts, questions.ts, usage.ts and store.ts predate this and keep their
- * own copies — they are tested and there is nothing to gain by moving them.)
- */
+/** The desktop's own JSON files (config.json, window-theme.json). */
 
 /** Parsed JSON, or null when the file is missing or unreadable — both normal on first run. */
 export async function readJson(path: string): Promise<unknown> {

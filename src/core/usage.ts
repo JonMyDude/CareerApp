@@ -1,4 +1,5 @@
 import { todayKey } from '@shared/date'
+import { createQueue } from '@shared/queue'
 import type { UsageSummary } from '@shared/types'
 import { docs } from './docs'
 import { readSettings } from './settings'
@@ -26,7 +27,6 @@ interface DayTotals extends FeatureTotals {
 }
 
 interface UsageFile {
-  version: 1
   days: Record<string, DayTotals>
 }
 
@@ -34,7 +34,7 @@ interface UsageFile {
 const DAY_LIMIT = 60
 
 /** Serialises writes so two calls finishing together can't lose one. */
-let writeQueue: Promise<unknown> = Promise.resolve()
+const queue = createQueue()
 
 const emptyTotals = (): FeatureTotals => ({
   requests: 0,
@@ -46,7 +46,7 @@ const emptyTotals = (): FeatureTotals => ({
 
 async function read(): Promise<UsageFile> {
   const parsed = (await docs().read('usage')) as Partial<UsageFile> | null
-  return { version: 1, days: parsed?.days && typeof parsed.days === 'object' ? parsed.days : {} }
+  return { days: parsed?.days && typeof parsed.days === 'object' ? parsed.days : {} }
 }
 
 async function write(data: UsageFile): Promise<void> {
@@ -80,7 +80,7 @@ function add(into: FeatureTotals, meta: UsageMetadata): void {
  * the feature the user was actually using.
  */
 export function recordUsage(feature: UsageFeature, meta: UsageMetadata): Promise<void> {
-  const next = writeQueue.then(async () => {
+  return queue(async () => {
     const data = await read()
     const key = todayKey()
     const day = data.days[key] ?? { ...emptyTotals(), features: {} }
@@ -92,10 +92,7 @@ export function recordUsage(feature: UsageFeature, meta: UsageMetadata): Promise
     data.days[key] = day
 
     await write(data)
-  })
-
-  writeQueue = next.catch(() => {})
-  return next.catch((error) => {
+  }).catch((error) => {
     console.error('[usage] could not record:', error)
   })
 }

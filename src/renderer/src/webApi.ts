@@ -1,5 +1,6 @@
 import { todayKey } from '@shared/date'
-import { IPC } from '@shared/ipc'
+import { cloudMethods, IPC, type Call } from '@shared/ipc'
+import type { NoteExportKind } from '@shared/types'
 import type { AppApi } from '../../preload'
 
 /**
@@ -7,8 +8,6 @@ import type { AppApi } from '../../preload'
  * and Android (androidApi.ts) with its own address and service token. The
  * desktop gets `window.api` from its preload script instead.
  */
-
-export type Call = <T>(channel: string, ...args: unknown[]) => Promise<T>
 
 interface Transport {
   /** The address of one API channel. */
@@ -51,53 +50,28 @@ export function makeCall(transport: Transport): Call {
   }
 }
 
-/** Every data operation, the same on each client that calls the cloud directly. */
-export function cloudMethods(call: Call): Pick<AppApi, 'interests' | 'daily' | 'questions' | 'usage' | 'settings'> {
-  return {
-    interests: {
-      list: () => call(IPC.interestsList),
-      create: (input) => call(IPC.interestsCreate, input),
-      update: (id, patch) => call(IPC.interestsUpdate, id, patch),
-      remove: (id) => call(IPC.interestsRemove, id)
-    },
-    daily: {
-      get: () => call(IPC.dailyGet),
-      generate: () => call(IPC.dailyGenerate),
-      reroll: () => call(IPC.dailyReroll),
-      setDone: (id, done) => call(IPC.dailySetDone, id, done),
-      remove: (id) => call(IPC.dailyRemove, id),
-      explain: (id, force = false) => call(IPC.dailyExplain, id, force),
-      setNote: (id, note) => call(IPC.dailySetNote, id, note)
-    },
-    questions: {
-      generate: (request) => call(IPC.questionsGenerate, request),
-      markSeen: (predmet, questions) => call(IPC.questionsMarkSeen, predmet, questions),
-      recordAnswer: (meta, question, chosen) => call(IPC.questionsRecordAnswer, meta, question, chosen),
-      stats: () => call(IPC.questionsStats),
-      mistakes: (filter, limit) => call(IPC.questionsMistakes, filter, limit)
-    },
-    usage: {
-      get: () => call(IPC.usageGet)
-    },
-    settings: {
-      get: () => call(IPC.settingsGet),
-      setApiKey: (key) => call(IPC.settingsSetApiKey, key),
-      update: (patch) => call(IPC.settingsUpdate, patch)
-    }
-  }
-}
-
 export const exportFileName = (): string => `career-app-history-${todayKey()}.md`
 
-/** Hands the browser a text file to save. */
-function download(fileName: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }))
+export const EXPORT_MIME: Record<NoteExportKind, string> = {
+  md: 'text/markdown',
+  txt: 'text/plain',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pdf: 'application/pdf',
+  file: 'application/octet-stream'
+}
+
+/** md and txt travel as text, everything else as base64. */
+export function exportBytes(kind: NoteExportKind, data: string): BlobPart {
+  return kind === 'md' || kind === 'txt' ? data : Uint8Array.from(atob(data), (char) => char.charCodeAt(0))
+}
+
+/** Hands the browser a file to save. */
+function download(fileName: string, data: BlobPart, type = 'text/markdown'): void {
+  const url = URL.createObjectURL(new Blob([data], { type }))
   const link = Object.assign(document.createElement('a'), { href: url, download: fileName })
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
-
-export const noEvent = (): (() => void) => () => {}
 
 /**
  * The browser's: this site's own origin, so Cloudflare Access's sign-in cookie
@@ -123,9 +97,15 @@ export const webApi: AppApi = {
       return { saved: true, fileName }
     },
     // A download goes wherever the browser puts it; there is no folder to show.
-    reveal: async () => {}
+    reveal: async () => {},
+    note: async (fileName, kind, data) => {
+      // Only the desktop prints PDFs; the Notes tab doesn't offer it here.
+      if (kind === 'pdf') throw new Error('PDF export is in the desktop app.')
+      download(fileName, exportBytes(kind, data), EXPORT_MIME[kind])
+      return { saved: true, fileName }
+    }
   },
   // No notifications in the browser; the Settings page hides the reminder.
   reminder: { test: async () => ({ shown: false }) },
-  on: { dailyChanged: noEvent, navigate: noEvent }
+  on: { dailyChanged: () => () => {}, navigate: () => () => {} }
 }

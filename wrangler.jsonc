@@ -10,8 +10,11 @@
   "assets": {
     "directory": "dist-web",
     "not_found_handling": "single-page-application",
-    // /api/* always reaches the Worker, never the assets.
-    "run_worker_first": ["/api/*"]
+    // The Worker reads the Matura papers through this binding (src/core/matura.ts).
+    "binding": "ASSETS",
+    // /api/* always reaches the Worker, never the assets; so does /matura/*,
+    // which it refuses: the papers are only served through the authenticated API.
+    "run_worker_first": ["/api/*", "/matura/*"]
   },
   "durable_objects": {
     "bindings": [{ "name": "USER_DATA", "class_name": "UserData" }]

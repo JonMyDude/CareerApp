@@ -15,7 +15,7 @@ import { localDay, shortDate } from '../lib/dates'
 import { useDailyStore } from '../store/useDailyStore'
 import { useInterestsStore } from '../store/useInterestsStore'
 import { fadeUp, listItem, springGentle } from '../theme/motion'
-import { card, kicker } from '../theme/styles'
+import { card, gradientFill, kicker } from '../theme/styles'
 
 type LevelFilter = 'all' | Importance
 
@@ -97,7 +97,7 @@ export default function InterestsTab(): React.JSX.Element {
             </Text>
           </Text>
           <Box h="6px" mt="3" borderRadius="full" bg="app.border" overflow="hidden">
-            <Box h="full" borderRadius="full" bg="app.accent" w={`${(cycle.drawn / cycle.total) * 100}%`} />
+            <Box h="full" borderRadius="full" {...gradientFill} w={`${(cycle.drawn / cycle.total) * 100}%`} />
           </Box>
           <Text mt="3" fontSize="13px" lineHeight="1.6" color="app.textMuted">
             Each interest gets its share of Daily picks, High three, Medium two and Low one, before the cycle starts

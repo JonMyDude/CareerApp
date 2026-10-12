@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Box, Button, chakra, Flex, Spinner, Stack, Text } from '@chakra-ui/react'
 import { AnimatePresence, motion } from 'motion/react'
-import { LuLightbulb, LuRefreshCw, LuSettings } from 'react-icons/lu'
+import { LuLightbulb, LuPause, LuRefreshCw, LuSettings } from 'react-icons/lu'
 import { computeProgress } from '@shared/progress'
 import ApiKeyPanel from '../components/ApiKeyPanel'
 import DailyActions from '../components/DailyActions'
@@ -120,6 +120,21 @@ export default function DailySuggestionTab(): React.JSX.Element {
         )}
 
         {!busy && result?.state === 'no-api-key' && <ApiKeyPanel variant="setup" />}
+
+        {!busy && result?.state === 'off' && (
+          <Flex {...card} direction="column" align="flex-start" gap="2" p="6" color="app.textMuted" data-daily-off>
+            <Box fontSize="22px" color="app.textFaint">
+              <LuPause />
+            </Box>
+            <Text fontWeight="600" color="app.text">
+              Daily suggestions are off
+            </Text>
+            <Text fontSize="14px">Nothing new is generated until you turn them back on. Your history is below.</Text>
+            <Button h="36px" px="3.5" mt="2" gap="2" {...secondaryButton} onClick={() => setTab('settings')}>
+              <LuSettings /> Turn on in Settings
+            </Button>
+          </Flex>
+        )}
 
         {/* The top slot: a spinner while today generates, otherwise today's card.
             One presence group, so a reroll crossfades card → spinner → new card. */}

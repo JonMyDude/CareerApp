@@ -2,7 +2,8 @@ import { join } from 'node:path'
 import { app } from 'electron'
 import { DEFAULT_REMINDER_TIME, TIME_PATTERN } from '@shared/reminder'
 import type { CloudConnection, ReminderSettings, SettingsPatch } from '@shared/types'
-import { createQueue, readJson, writeJsonAtomic } from './jsonFile'
+import { createQueue } from '@shared/queue'
+import { readJson, writeJsonAtomic } from './jsonFile'
 
 /**
  * This computer's own settings, in userData/config.json: the reminder, the
@@ -75,27 +76,18 @@ export function updateRaw(fn: (raw: Record<string, unknown>) => void): Promise<v
  * The device part of a change from the Settings page. Validated before the
  * file is touched, so a bad value rejects with a readable message.
  */
-export async function updateLocalSettings(patch: Pick<SettingsPatch, 'reminder' | 'closeToTray'>): Promise<void> {
-  const changes: ((raw: Record<string, unknown>) => void)[] = []
+export async function updateLocalSettings({
+  reminder,
+  closeToTray
+}: Pick<SettingsPatch, 'reminder' | 'closeToTray'>): Promise<void> {
+  if (reminder !== undefined && !validReminder(reminder)) throw new Error('Pick a reminder time like 09:00.')
+  if (closeToTray !== undefined && typeof closeToTray !== 'boolean') throw new Error('Invalid tray setting.')
+  if (reminder === undefined && closeToTray === undefined) return
 
-  if (patch.reminder !== undefined) {
-    if (!validReminder(patch.reminder)) throw new Error('Pick a reminder time like 09:00.')
-    const { enabled, time } = patch.reminder
-    changes.push((raw) => {
-      raw.reminder = { enabled, time }
-    })
-  }
-
-  if (patch.closeToTray !== undefined) {
-    if (typeof patch.closeToTray !== 'boolean') throw new Error('Invalid tray setting.')
-    const closeToTray = patch.closeToTray
-    changes.push((raw) => {
-      raw.closeToTray = closeToTray
-    })
-  }
-
-  if (changes.length === 0) return
-  await updateRaw((raw) => changes.forEach((change) => change(raw)))
+  await updateRaw((raw) => {
+    if (reminder) raw.reminder = { enabled: reminder.enabled, time: reminder.time }
+    if (closeToTray !== undefined) raw.closeToTray = closeToTray
+  })
 }
 
 /**

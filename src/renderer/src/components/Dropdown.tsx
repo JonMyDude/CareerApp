@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { createListCollection, Portal, Select } from '@chakra-ui/react'
+import { Box, createListCollection, Portal, Select, Text } from '@chakra-ui/react'
 
 /** Chakra's select reads '' as "nothing picked", so a real '' option travels under this key. */
 const EMPTY = '__empty__'
@@ -111,5 +111,37 @@ export default function Dropdown({
         </Select.Positioner>
       </Portal>
     </Select.Root>
+  )
+}
+
+/** A dropdown with its label above it, on a card: the quiz and Matura setups. */
+export function LabelledDropdown({
+  label,
+  value,
+  options,
+  onChange,
+  placeholder
+}: {
+  label: string
+  value: string
+  options: { value: string; label: string }[]
+  onChange: (value: string) => void
+  placeholder?: string
+}): React.JSX.Element {
+  return (
+    <Box>
+      <Text fontSize="13px" fontWeight="600" color="app.textMuted" mb="1.5">
+        {label}
+      </Text>
+      <Dropdown
+        label={label}
+        h="40px"
+        bg="app.surfaceSubtle"
+        value={value}
+        options={options}
+        onChange={onChange}
+        placeholder={placeholder}
+      />
+    </Box>
   )
 }

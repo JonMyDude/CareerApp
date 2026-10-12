@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { setTimeZone } from '@shared/date'
 import { setDocs } from '../core/docs'
+import { CONTENT_OPS } from '../core/matura'
 import { runOp } from '../core/ops'
 import { setFallbackApiKey } from '../core/settings'
 import { verifyAccessToken } from './access'
@@ -13,6 +14,8 @@ import { verifyAccessToken } from './access'
 
 export interface Env {
   USER_DATA: DurableObjectNamespace<UserData>
+  /** The web UI, and the Matura papers under /matura/ (read only through the API). */
+  ASSETS: Fetcher
   /** Optional Gemini key as a secret; one saved from Settings wins. */
   GEMINI_API_KEY?: string
   /** e.g. "yourteam.cloudflareaccess.com" — from Zero Trust → Settings. */
@@ -33,7 +36,10 @@ export class UserData extends DurableObject<Env> {
     super(ctx, env)
     setDocs({
       read: async (name) => (await ctx.storage.get(name)) ?? null,
-      write: (name, data) => ctx.storage.put(name, data)
+      write: (name, data) => ctx.storage.put(name, data),
+      remove: async (name) => {
+        await ctx.storage.delete(name)
+      }
     })
     setFallbackApiKey(env.GEMINI_API_KEY)
   }
@@ -62,7 +68,8 @@ async function authorised(request: Request, env: Env): Promise<Response | null> 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
-    // Anything else is the web UI, served from the static assets.
+    // Only /api/* and /matura/* reach the Worker (wrangler.jsonc). The papers
+    // under /matura/ are served through the API alone, never directly.
     if (!url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404 })
     if (request.method !== 'POST') return error('Use POST.', 405)
 
@@ -80,7 +87,10 @@ export default {
     const channel = decodeURIComponent(url.pathname.slice('/api/'.length))
     const stub = env.USER_DATA.get(env.USER_DATA.idFromName('user'))
     try {
-      const result = await stub.call(channel, args, request.headers.get('x-time-zone'))
+      // Static content needs no user data: answered here, without the Durable Object.
+      const result = Object.hasOwn(CONTENT_OPS, channel)
+        ? await CONTENT_OPS[channel](env.ASSETS, args)
+        : await stub.call(channel, args, request.headers.get('x-time-zone'))
       return Response.json({ result: result ?? null })
     } catch (failure) {
       // The same readable message the desktop's IPC used to pass on.

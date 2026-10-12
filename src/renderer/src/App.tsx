@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Box, Flex, Tabs } from '@chakra-ui/react'
 import { motion } from 'motion/react'
+import { QUICK_QUIZ } from '@shared/quizReminders'
 import PullToRefresh from './components/PullToRefresh'
 import SideRail from './components/SideRail'
 import { PANELS, TABS } from './tabs/config'
@@ -9,6 +10,7 @@ import { useDailyStore } from './store/useDailyStore'
 import { refreshAll } from './lib/refresh'
 import { useInterestsStore } from './store/useInterestsStore'
 import { useNavStore, type TabId } from './store/useNavStore'
+import { useQuizStore } from './store/useQuizStore'
 import { springSnappy } from './theme/motion'
 
 export default function App(): React.JSX.Element {
@@ -18,7 +20,11 @@ export default function App(): React.JSX.Element {
   // entrance both need the selected tab, and other tabs can change it.
   const selected = useNavStore((state) => state.tab)
   const setSelected = useNavStore((state) => state.setTab)
-  // Ctrl+1…4 for the tabs in rail order, Ctrl+, for Settings.
+  // The Notes tab's expanded view, and a note open on a phone: no rail, no tab bar.
+  const focus = useNavStore((state) => state.focus)
+  // Notes is a workspace, not a page: edge to edge, scrolling inside itself.
+  const fullBleed = selected === 'notes'
+  // Ctrl+1…6 for the tabs in rail order, Ctrl+, for Settings.
   useGlobalHotkeys(TABS)
 
   // One load at startup; every tab reads the same store afterwards.
@@ -26,12 +32,32 @@ export default function App(): React.JSX.Element {
     void load()
   }, [load])
 
+  // A file dropped where nothing takes it would replace the whole page with
+  // that file. The Notes tab's drop zones accept theirs first.
+  useEffect(() => {
+    const refuse = (event: DragEvent): void => {
+      if (event.defaultPrevented || !event.dataTransfer?.types.includes('Files')) return
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'none'
+    }
+    document.addEventListener('dragover', refuse)
+    document.addEventListener('drop', refuse)
+    return () => {
+      document.removeEventListener('dragover', refuse)
+      document.removeEventListener('drop', refuse)
+    }
+  }, [])
+
   // Events from the main process, and the day rolling over while the app
   // sits open in the tray.
   useEffect(() => {
     const offDaily = window.api.on.dailyChanged(() => void useDailyStore.getState().load())
     const offNavigate = window.api.on.navigate((tab) => {
-      if (PANELS.some((panel) => panel.id === tab)) setSelected(tab as TabId)
+      // Android's quiz nudge: the Quiz tab, straight into a 5-question round.
+      if (tab === QUICK_QUIZ) {
+        setSelected('questions')
+        void useQuizStore.getState().startQuick()
+      } else if (PANELS.some((panel) => panel.id === tab)) setSelected(tab as TabId)
     })
     const onWake = (): void => {
       if (document.visibilityState !== 'visible') return
@@ -57,15 +83,16 @@ export default function App(): React.JSX.Element {
       display="flex"
       h="100vh"
       bg="app.bg"
+      bgImage="var(--app-glow)"
       color="app.text"
     >
-      <SideRail selected={selected} />
+      {!focus && <SideRail selected={selected} />}
 
       <Flex direction="column" flex="1" minW="0" position="relative">
         {/* Android: pull down on any tab but Settings to fetch the latest. */}
         <PullToRefresh
           scrollRef={mainRef}
-          enabled={window.api.platform === 'android' && selected !== 'settings'}
+          enabled={window.api.platform === 'android' && selected !== 'settings' && !fullBleed}
         />
 
         {/* The window's title bar: the native one is hidden, so this strip is
@@ -88,21 +115,26 @@ export default function App(): React.JSX.Element {
           ref={mainRef}
           flex="1"
           minH="0"
-          overflowY="auto"
+          overflowY={fullBleed ? 'hidden' : 'auto'}
           overflowX="hidden"
           // The pull is ours; the WebView's own overscroll glow would fight it.
           overscrollBehaviorY="contain"
         >
           {/* On a phone the bottom tab bar covers the end of the page, so it gets room. */}
           <Box
-            maxW="1040px"
+            maxW={fullBleed ? 'none' : '1040px'}
+            h={fullBleed ? 'full' : undefined}
             mx="auto"
-            px={{ base: '4', md: '8' }}
-            pt="1"
-            pb={{ base: 'calc(104px + env(safe-area-inset-bottom))', md: '12' }}
+            px={fullBleed ? '0' : { base: '4', md: '8' }}
+            pt={fullBleed ? '0' : '1'}
+            pb={
+              fullBleed
+                ? { base: focus ? '0' : 'calc(80px + env(safe-area-inset-bottom))', md: '0' }
+                : { base: 'calc(104px + env(safe-area-inset-bottom))', md: '12' }
+            }
           >
             {PANELS.map(({ id, Component }) => (
-              <Tabs.Content key={id} value={id} p="0">
+              <Tabs.Content key={id} value={id} p="0" h={id === 'notes' ? 'full' : undefined}>
                 {/* Panels stay mounted — the Daily tab loads on mount, so
                     unmounting would re-trigger generation. Inactive panels are
                     display:none, so only the entrance of the new one is seen. */}
@@ -110,6 +142,7 @@ export default function App(): React.JSX.Element {
                   initial={false}
                   animate={selected === id ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }}
                   transition={springSnappy}
+                  style={id === 'notes' ? { height: '100%' } : undefined}
                 >
                   <Component />
                 </motion.div>

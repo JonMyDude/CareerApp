@@ -1,7 +1,8 @@
 /**
  * Where the data lives. Each former JSON file (interests, daily, questions,
- * quiz-history, usage, settings) is one named document. The cloud stores them
- * in a Durable Object; tests use `memoryDocs`.
+ * quiz-history, usage, settings) is one named document, and so are the notes;
+ * a note's attachments are stored in chunks beside them (core/notes.ts). The
+ * cloud stores them in a Durable Object; tests use `memoryDocs`.
  *
  * Every module reads a whole document, changes it and writes it back, through
  * its own queue, as it did with files. All requests reach the one Durable
@@ -12,6 +13,8 @@ export interface Docs {
   /** The stored value, or null when there is none yet — normal on first use. */
   read(name: string): Promise<unknown>
   write(name: string, data: unknown): Promise<void>
+  /** Gone for good. Only attachment chunks are ever removed. */
+  remove(name: string): Promise<void>
 }
 
 let current: Docs | null = null
@@ -33,9 +36,12 @@ export function memoryDocs(): Docs & { store: Map<string, unknown> } {
     read: async (name) => (store.has(name) ? structuredClone(store.get(name)) : null),
     write: async (name, data) => {
       store.set(name, structuredClone(data))
+    },
+    remove: async (name) => {
+      store.delete(name)
     }
   }
 }
 
 /** The document names, one per former file. */
-export const DOC_NAMES = ['interests', 'daily', 'questions', 'quiz-history', 'usage', 'settings'] as const
+export const DOC_NAMES = ['interests', 'daily', 'questions', 'quiz-history', 'usage', 'settings', 'matura-history', 'notes'] as const

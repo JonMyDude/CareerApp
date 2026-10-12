@@ -1,6 +1,6 @@
 import type { Explanation, QuestionRequest } from '@shared/types'
 import { readSettings } from './settings'
-import { recordUsage, type UsageFeature } from './usage'
+import { recordUsage, type UsageFeature, type UsageMetadata } from './usage'
 
 /**
  * Every call to Gemini.
@@ -17,12 +17,7 @@ const RETRY_DELAYS_MS = [1000, 3000]
 
 interface GeminiResponse {
   candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[]
-  usageMetadata?: {
-    promptTokenCount?: number
-    candidatesTokenCount?: number
-    thoughtsTokenCount?: number
-    totalTokenCount?: number
-  }
+  usageMetadata?: UsageMetadata
   error?: { message?: string }
 }
 
@@ -268,6 +263,12 @@ PRAVILA
 - Če v dejstvo nisi prepričan, ga ne uporabi. Nikoli si ne izmišljuj letnic,
   imen ali naslovov del.
 - Vse v slovenščini. Brez emojijev.
+- Matematične izraze (ulomke, korene, potence, enačbe, kote) zapiši v LaTeXu
+  med znakoma $ in $, v vprašanju, odgovorih in razlagi, npr.
+  $\\frac{\\sqrt{6}+\\sqrt{2}}{4}$, $x^2-5x+6=0$, $\\sin 75^\\circ$.
+  Samo standardni ukazi (\\frac, \\sqrt, ^, _, \\cdot, \\pi, \\sin, \\cos,
+  \\tan, \\log, \\le, \\ge, \\neq, ^\\circ). Navadno besedilo in posamezna
+  števila piši brez $. Za poudarek smeš uporabiti **krepko**.
 
 TEŽAVNOST
 1 = osnovno dejstvo, ki ga zna skoraj vsak
@@ -276,6 +277,35 @@ TEŽAVNOST
 
 PRIMER (predmet: Biologija, razred: 8, tezavnost: 2)
 [{"vprasanje":"Kateri celični organel proizvede največ ATP?","odgovori":["Mitohondrij","Ribosom","Golgijev aparat","Lizosom"],"pravilen":0,"razlaga":"V mitohondriju poteka celično dihanje, kjer nastane večina ATP. Ribosomi ne pridobivajo energije, ampak sestavljajo beljakovine.","tema":"Celica"}]`
+
+/**
+ * Angleščina is learnt as a language, so the base prompt's "one fact, all in
+ * Slovenian" turned it into trivia about English. These rules replace that for
+ * this subject only: use-of-English items in English, at the class's level, as
+ * in school tests and the matura's "Poznavanje in raba jezika".
+ */
+function englishRules(razred: string): string {
+  const level = razred.includes('gimnazij')
+    ? `Gimnazija: 1. letnik ≈ B1, 2. letnik ≈ B1+, 3. letnik ≈ B2–, 4. letnik ≈ B2 (splošna matura, osnovna raven).
+  Slovnica po letnikih (vključi tudi snov nižjih letnikov):
+  1. letnik: present simple/continuous, past simple/continuous, present perfect proti past simple, prihodnost (will, going to, present continuous), primerjava pridevnikov, števni/neštevni samostalniki, členi, osnovni modalni glagoli.
+  2. letnik: present perfect continuous, past perfect, trpnik, pogojniki 0–2, oziralni stavki, glagolnik ali nedoločnik, used to / would.
+  3. letnik: poročani govor, 3. pogojnik, I wish / if only, modalni glagoli v preteklosti (must have, should have, can't have), have something done, vprašalni dodatki.
+  4. letnik: mešani pogojniki, inverzija (Never have I…, Hardly…when), it's time / would rather, vse prejšnje v zahtevnejših povedih — ponavljanje za maturo.`
+    : `Osnovna šola: 6.–7. razred ≈ A1–A2, 8.–9. razred ≈ A2–B1 (NPZ). Osnovni časi, primerjava, modalni glagoli, predlogi, besedišče vsakdanjih tem.`
+  return `
+
+ANGLEŠČINA — ta pravila imajo prednost pred pravili zgoraj
+- Preverjaj znanje in rabo jezika, ne dejstev o jeziku, književnosti ali angleško govorečih državah.
+- Vprašanje in vsi 4 odgovori so v angleščini; razlaga je v slovenščini.
+- Raven: ${level}
+- Tipi vprašanj, kot v šolskih testih in v delu mature "Poznavanje in raba jezika":
+  - poved z eno vrzeljo (___) in 4 možnostmi za slovnico iz zgornjega seznama;
+  - besedišče: kolokacije (make/do, take/have), frazni glagoli, predlogi ob glagolih in pridevnikih, tvorba besed (predpone, pripone), pogosto zamenjane besede (borrow/lend, affect/effect);
+  - kratek kontekst (1–2 povedi) in vprašanje o pomenu besede ali besedne zveze.
+- Točno ena možnost je slovnično in pomensko pravilna. Napačne so tipične napake slovenskih dijakov (dobesedni prevod iz slovenščine, napačen čas, napačen predlog), nikoli očitno napačne.
+- "tema" je slovnična ali besedijska kategorija (npr. "Present perfect", "Frazni glagoli", "Tvorba besed"), da izogni_se razporedi vprašanja po snovi.`
+}
 
 /** The response shape the model is constrained to, per the spec. */
 const QUIZ_RESPONSE_SCHEMA = {
@@ -310,8 +340,9 @@ export async function generateQuizQuestions(
   request: QuestionRequest,
   izogniSe: string[]
 ): Promise<RawQuizQuestion[]> {
+  const subjectRules = request.predmet === 'Angleščina' ? englishRules(request.razred) : ''
   const text = await callGemini('quiz', {
-    systemInstruction: { parts: [{ text: QUIZ_SYSTEM_PROMPT }] },
+    systemInstruction: { parts: [{ text: QUIZ_SYSTEM_PROMPT + subjectRules }] },
     contents: [{ role: 'user', parts: [{ text: buildQuizPrompt(request, izogniSe) }] }],
     generationConfig: {
       responseMimeType: 'application/json',

@@ -1,12 +1,15 @@
 import { useState } from 'react'
-import { Box, chakra, Flex, Image, Tabs, Text } from '@chakra-ui/react'
-import { LuRefreshCw } from 'react-icons/lu'
+import { Box, chakra, Flex, Image, Portal, Tabs, Text } from '@chakra-ui/react'
+import { AnimatePresence, motion } from 'motion/react'
+import { LuEllipsis, LuRefreshCw } from 'react-icons/lu'
 import logo from '../logo.png'
 import { SETTINGS_TAB, TABS, type TabDef } from '../tabs/config'
 import UsageMeter from './UsageMeter'
+import { useBackToClose } from '../lib/backButton'
 import { refreshAll } from '../lib/refresh'
 import { useNavStore } from '../store/useNavStore'
-import { wideRailOnly } from '../theme/styles'
+import { popIn } from '../theme/motion'
+import { card, wideRailOnly } from '../theme/styles'
 
 /**
  * The tab triggers and the Settings button look the same. A narrow window
@@ -25,9 +28,26 @@ const itemStyle = {
   color: 'app.textMuted',
   textAlign: 'left',
   _hover: { bg: 'app.railHoverBg', color: 'app.text' },
+  // A short gradient tick at the rail's edge marks the selected item.
+  _before: {
+    content: '""',
+    position: 'absolute',
+    left: '0',
+    top: '25%',
+    h: '50%',
+    w: '3px',
+    borderRadius: 'full',
+    bgImage: 'var(--app-gradient)',
+    opacity: 0
+  },
   // The selected item keeps its own background under the pointer. It switches
   // instantly on click: a gliding chip fought the hover background.
-  _selected: { bg: 'app.railActiveBg', color: 'app.text', _hover: { bg: 'app.railActiveBg' } },
+  _selected: {
+    bg: { base: 'app.accentSubtle', md: 'app.railActiveBg' },
+    color: 'app.text',
+    _hover: { bg: { base: 'app.accentSubtle', md: 'app.railActiveBg' } },
+    _before: { opacity: { base: 0, md: 1 } }
+  },
   css: { WebkitAppRegion: 'no-drag' }
 } as const
 
@@ -80,10 +100,14 @@ interface Props {
   selected: string
 }
 
+/** On a phone, what the bar's More button opens: the tabs marked `inMore`, then Settings. */
+const MORE_ITEMS = [...TABS.filter((tab) => tab.inMore), SETTINGS_TAB]
+
 /**
- * The labelled nav on the left: brand, the four tabs with their shortcuts,
- * the token meter and Settings. On a phone (below Chakra's `md`, 768px) it is a
- * bottom tab bar instead: the four tabs and Settings as icons.
+ * The labelled nav on the left: brand, the tabs with their shortcuts, the
+ * token meter and Settings. On a phone (below Chakra's `md`, 768px) it is a
+ * bottom tab bar instead: the everyday tabs as icons, and a More button for
+ * the rest and Settings — seven icons were too cramped to hit.
  * Must be rendered inside <Tabs.Root> — Tabs.List
  * and Tabs.Trigger read the tab state from its context.
  *
@@ -94,6 +118,9 @@ export default function SideRail({ selected }: Props): React.JSX.Element {
   const setTab = useNavStore((state) => state.setTab)
   const settingsOpen = selected === SETTINGS_TAB.id
   const [refreshing, setRefreshing] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreSelected = MORE_ITEMS.some((item) => item.id === selected)
+  useBackToClose(moreOpen, () => setMoreOpen(false))
 
   async function refresh(): Promise<void> {
     if (refreshing) return
@@ -121,7 +148,8 @@ export default function SideRail({ selected }: Props): React.JSX.Element {
       pt="3"
       // Clear of Android's navigation buttons, which are drawn over the page.
       pb={{ base: 'calc(12px + env(safe-area-inset-bottom))', md: '3' }}
-      bg="app.railBg"
+      bg={{ base: 'app.barBg', md: 'app.railBg' }}
+      backdropFilter={{ base: 'blur(14px) saturate(1.4)', md: 'none' }}
       borderRightWidth={{ base: '0', md: '1px' }}
       borderTopWidth={{ base: '1px', md: '0' }}
       borderColor="app.border"
@@ -139,8 +167,8 @@ export default function SideRail({ selected }: Props): React.JSX.Element {
         </Box>
       </Flex>
 
-      {/* On a phone the list steps aside (`contents`), so its four tabs and
-          Settings share the bar as five equal slots. */}
+      {/* On a phone the list steps aside (`contents`), so its bar tabs and
+          More share the bar as equal slots. */}
       <Tabs.List
         display={{ base: 'contents', md: 'flex' }}
         flexDirection={{ base: 'row', md: 'column' }}
@@ -157,11 +185,84 @@ export default function SideRail({ selected }: Props): React.JSX.Element {
             aria-label={tab.label}
             title={`${tab.label} (Ctrl+${position + 1})`}
             {...itemStyle}
+            display={tab.inMore ? { base: 'none', md: 'flex' } : 'flex'}
           >
             <ItemContent item={tab} selected={selected === tab.id} hint={`Ctrl ${position + 1}`} />
           </Tabs.Trigger>
         ))}
       </Tabs.List>
+
+      <chakra.button
+        type="button"
+        display={{ base: 'flex', md: 'none' }}
+        alignItems="center"
+        cursor="pointer"
+        aria-label="More"
+        aria-haspopup="menu"
+        aria-expanded={moreOpen}
+        data-selected={moreSelected ? '' : undefined}
+        onClick={() => setMoreOpen((open) => !open)}
+        {...itemStyle}
+      >
+        <ItemContent item={{ label: 'More', icon: <LuEllipsis /> }} selected={moreSelected || moreOpen} />
+      </chakra.button>
+
+      {/* Portalled: the bar's backdrop blur would otherwise make it the
+          containing block of anything fixed inside it. */}
+      <Portal>
+        {moreOpen && <Box hideFrom="md" position="fixed" inset="0" zIndex="20" onClick={() => setMoreOpen(false)} />}
+        <AnimatePresence>
+          {moreOpen && (
+            <motion.div
+              key="more"
+              variants={popIn}
+              initial="hidden"
+              animate="shown"
+              exit="exit"
+              style={{
+                position: 'fixed',
+                right: 8,
+                // Just above the bar: 12 + 56 + 12, plus Android's navigation buttons.
+                bottom: 'calc(88px + env(safe-area-inset-bottom))',
+                zIndex: 21,
+                transformOrigin: 'bottom right'
+              }}
+            >
+              <Box hideFrom="md" role="menu" {...card} p="1.5" minW="200px">
+                {MORE_ITEMS.map((item) => (
+                  <chakra.button
+                    key={item.id}
+                    type="button"
+                    role="menuitem"
+                    display="flex"
+                    alignItems="center"
+                    gap="3"
+                    w="full"
+                    h="48px"
+                    px="3"
+                    borderRadius="10px"
+                    cursor="pointer"
+                    fontSize="15px"
+                    fontWeight="600"
+                    color={selected === item.id ? 'app.text' : 'app.textMuted'}
+                    bg={selected === item.id ? 'app.accentSubtle' : 'transparent'}
+                    _hover={{ bg: 'app.surfaceHover', color: 'app.text' }}
+                    onClick={() => {
+                      setTab(item.id)
+                      setMoreOpen(false)
+                    }}
+                  >
+                    <Box as="span" display="flex" fontSize="18px" color={selected === item.id ? 'app.accent' : 'app.railIcon'}>
+                      {item.icon}
+                    </Box>
+                    {item.label}
+                  </chakra.button>
+                ))}
+              </Box>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </Portal>
 
       <Box flex="1" display={{ base: 'none', md: 'block' }} />
 
@@ -190,7 +291,7 @@ export default function SideRail({ selected }: Props): React.JSX.Element {
           marks itself selected with the same data attribute. */}
       <chakra.button
         type="button"
-        display="flex"
+        display={{ base: 'none', md: 'flex' }}
         alignItems="center"
         cursor="pointer"
         aria-label={SETTINGS_TAB.label}

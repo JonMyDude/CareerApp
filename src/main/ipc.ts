@@ -1,10 +1,11 @@
-import { BrowserWindow, ipcMain } from 'electron'
+import { BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { IPC } from '@shared/ipc'
 import type { CloudConnection, SettingsInfo, SettingsPatch } from '@shared/types'
 import { getOpenAtLogin, refreshBackground, setOpenAtLogin } from './background'
 import { getCloudInfo, setCloudConnection, uploadLocalData } from './cloud'
 import { readConfig, updateLocalSettings } from './config'
-import { exportHistory, revealLastExport } from './exportFile'
+import { exportHistory, exportNote, revealLastExport } from './exportFile'
+import { openLink, rememberFiles, revealLink, saveAttachmentCopy } from './noteFiles'
 import { remote } from './remote'
 import { testReminder } from './reminder'
 import { applyWindowTheme } from './windowTheme'
@@ -22,11 +23,11 @@ import { applyWindowTheme } from './windowTheme'
  */
 function handle<TArgs extends unknown[], TResult>(
   channel: string,
-  fn: (...args: TArgs) => Promise<TResult> | TResult
+  fn: (event: IpcMainInvokeEvent, ...args: TArgs) => Promise<TResult> | TResult
 ): void {
-  ipcMain.handle(channel, async (_event, ...args) => {
+  ipcMain.handle(channel, async (event, ...args) => {
     try {
-      return await fn(...(args as TArgs))
+      return await fn(event, ...(args as TArgs))
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Something went wrong.'
       console.error(`[ipc] ${channel} failed:`, error)
@@ -54,6 +55,18 @@ const CLOUD_CHANNELS = [
   IPC.questionsStats,
   IPC.questionsMistakes,
   IPC.usageGet,
+  IPC.notesList,
+  IPC.notesSave,
+  IPC.notesRemove,
+  IPC.notesAttach,
+  IPC.notesAttachChunk,
+  IPC.notesAttachment,
+  IPC.notesDetach,
+  IPC.maturaCatalog,
+  IPC.maturaImage,
+  IPC.maturaHistory,
+  IPC.maturaRecord,
+  IPC.maturaReset,
   // Write-only: the key goes to the cloud and nothing ever reads it back.
   IPC.settingsSetApiKey
 ]
@@ -66,13 +79,13 @@ async function settingsInfo(): Promise<SettingsInfo> {
 
 export function registerIpcHandlers(): void {
   for (const channel of CLOUD_CHANNELS) {
-    handle(channel, (...args: unknown[]) => remote(channel, ...args))
+    handle(channel, (_event, ...args: unknown[]) => remote(channel, ...args))
   }
 
   // Reports only WHETHER a key exists — the key itself never crosses the bridge.
   handle(IPC.settingsGet, () => settingsInfo())
   // Hands back the settings as saved, so the page shows what's really stored.
-  handle(IPC.settingsUpdate, async (patch: SettingsPatch) => {
+  handle(IPC.settingsUpdate, async (_event, patch: SettingsPatch) => {
     const { openAtLogin, reminder, closeToTray, ...shared } = patch ?? {}
     if (openAtLogin !== undefined && typeof openAtLogin !== 'boolean') {
       throw new Error('Invalid Start with Windows setting.')
@@ -88,25 +101,24 @@ export function registerIpcHandlers(): void {
   handle(IPC.reminderTest, () => testReminder())
 
   handle(IPC.cloudGet, () => getCloudInfo())
-  handle(IPC.cloudSet, (connection: CloudConnection) => setCloudConnection(connection))
+  handle(IPC.cloudSet, (_event, connection: CloudConnection) => setCloudConnection(connection))
   handle(IPC.cloudUpload, () => uploadLocalData())
 
-  // Needs the sender to find its window, so it skips the generic helper. The
-  // colours are validated in applyWindowTheme; a bad set is simply ignored.
-  ipcMain.handle(IPC.frameSetTheme, async (event, colors: unknown) => {
+  // The colours are validated in applyWindowTheme; a bad set is simply ignored.
+  handle(IPC.frameSetTheme, async (event, colors: unknown) => {
     const window = BrowserWindow.fromWebContents(event.sender)
     if (window) await applyWindowTheme(window, colors)
   })
-
-  // Also needs the sender: the save dialog is modal to its window. Errors go
-  // through the same clean-message path as the generic helper.
-  ipcMain.handle(IPC.exportHistory, async (event) => {
-    try {
-      return await exportHistory(BrowserWindow.fromWebContents(event.sender))
-    } catch (error) {
-      console.error(`[ipc] ${IPC.exportHistory} failed:`, error)
-      throw new Error(error instanceof Error ? error.message : 'The export failed.')
-    }
-  })
+  // The save dialog is modal to the window that asked.
+  handle(IPC.exportHistory, (event) => exportHistory(BrowserWindow.fromWebContents(event.sender)))
   handle(IPC.exportReveal, () => revealLastExport())
+  handle(IPC.notesExport, (event, fileName: unknown, kind: unknown, data: unknown) =>
+    exportNote(BrowserWindow.fromWebContents(event.sender), fileName, kind, data)
+  )
+
+  // Notes' files. Each takes a link, never a path to read: see noteFiles.ts.
+  handle(IPC.filesRemember, (_event, paths: unknown) => rememberFiles(paths))
+  handle(IPC.filesOpen, (event, url: unknown) => openLink(BrowserWindow.fromWebContents(event.sender), url))
+  handle(IPC.filesReveal, (event, url: unknown) => revealLink(BrowserWindow.fromWebContents(event.sender), url))
+  handle(IPC.filesSaveCopy, (event, url: unknown) => saveAttachmentCopy(BrowserWindow.fromWebContents(event.sender), url))
 }

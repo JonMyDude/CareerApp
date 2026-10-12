@@ -33,7 +33,7 @@ function shorten(text: string): string {
 }
 
 function contentFor(view: DailyView): { title: string; body: string } {
-  const today = view.today?.suggestion ? view.today : null
+  const today = view.today
   return today?.suggestion
     ? { title: `Today: ${today.interestTitle}`, body: shorten(today.suggestion) }
     : { title: 'Your daily suggestion is waiting', body: 'Open Career App to see what to try today.' }
@@ -68,7 +68,7 @@ function show({ title, body }: { title: string; body: string }): Promise<boolean
  */
 async function fire(): Promise<void> {
   let view = await getDaily()
-  if (view.state === 'no-interests' || view.today?.done) return
+  if (view.state === 'no-interests' || view.state === 'off' || view.today?.done) return
   if (view.state === 'pending') {
     try {
       view = await generateDaily()

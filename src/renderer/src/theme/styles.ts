@@ -19,8 +19,12 @@ export const card = {
   bg: 'app.surface',
   borderWidth: '1px',
   borderColor: 'app.border',
-  borderRadius: '14px'
+  borderRadius: '16px',
+  boxShadow: 'app'
 } as const
+
+/** A filled bar (progress, the cycle): the icon's blue-to-pink. */
+export const gradientFill = { bg: 'app.accent', bgImage: 'var(--app-gradient)' } as const
 
 /** The small uppercase label over a card ("Progress", "Key concepts"). */
 export const kicker = {
@@ -33,11 +37,14 @@ export const kicker = {
 
 /** The one filled action in a view. */
 export const primaryButton = {
-  bg: 'app.accent',
+  ...gradientFill,
   color: 'app.accentFg',
   fontWeight: '700',
-  borderRadius: '9px',
-  _hover: { bg: 'app.accentHover' }
+  borderRadius: '10px',
+  boxShadow: '0 6px 16px -8px var(--app-accent)',
+  transition: 'filter 120ms ease, transform 120ms ease',
+  _hover: { filter: 'brightness(1.08)' },
+  _active: { transform: 'translateY(1px)' }
 } as const
 
 /** Outlined, for the choice next to a primary. */
@@ -47,8 +54,8 @@ export const secondaryButton = {
   fontWeight: '600',
   borderWidth: '1px',
   borderColor: 'app.borderStrong',
-  borderRadius: '9px',
-  _hover: { bg: 'app.surfaceHover' }
+  borderRadius: '10px',
+  _hover: { bg: 'app.surfaceHover', borderColor: 'app.accentMuted' }
 } as const
 
 /** No frame until hovered: back links, Regenerate, Skip. */
@@ -73,7 +80,8 @@ export const field = {
   bg: 'app.surface',
   color: 'app.text',
   borderColor: 'app.border',
-  borderRadius: '9px',
+  borderRadius: '10px',
   _placeholder: { color: 'app.textFaint' },
-  _hover: { borderColor: 'app.borderStrong' }
+  _hover: { borderColor: 'app.borderStrong' },
+  _focusVisible: { borderColor: 'app.accent', outline: 'none', boxShadow: '0 0 0 3px var(--app-accent-subtle)' }
 } as const

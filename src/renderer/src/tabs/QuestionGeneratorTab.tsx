@@ -1,15 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Box, Button, chakra, Flex, Grid, Spinner, Stack, Text } from '@chakra-ui/react'
 import { AnimatePresence, motion } from 'motion/react'
-import { LuChevronRight, LuHistory, LuRefreshCw, LuRotateCcw, LuX } from 'react-icons/lu'
+import { LuCalculator, LuChevronRight, LuHistory, LuRefreshCw, LuRotateCcw, LuX } from 'react-icons/lu'
 import type { QuizStats, ReviewQuestion } from '@shared/types'
+import BoardCard from '../components/Blackboard'
+import Calculator from '../components/Calculator'
 import ErrorBanner from '../components/ErrorBanner'
 import Page from '../components/Page'
 import QuizProgress from '../components/QuizProgress'
 import QuizQuestionCard from '../components/QuizQuestionCard'
 import QuizSetup from '../components/QuizSetup'
 import { isActivatableButton, isTypingTarget } from '../lib/hotkeys'
-import { countMistakes, napak, odprtih, percent } from '../lib/quizStats'
+import { countMistakes, napak, odprtih, percent, useQuizStats } from '../lib/quizStats'
+import { useBoardStore } from '../store/useBoardStore'
+import { useCalculatorStore } from '../store/useCalculatorStore'
 import { useNavStore } from '../store/useNavStore'
 import { useQuizStore } from '../store/useQuizStore'
 import { crossfade, popIn, slideAcross } from '../theme/motion'
@@ -21,42 +25,6 @@ function answerForKey(event: KeyboardEvent): number | null {
   if (digit) return Number(digit[1]) - 1
   const letter = 'abcd'.indexOf(event.key.toLowerCase())
   return event.key.length === 1 && letter >= 0 ? letter : null
-}
-
-function Kbd({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return (
-    <Box
-      as="kbd"
-      px="1.5"
-      py="1px"
-      borderRadius="5px"
-      borderWidth="1px"
-      borderColor="app.borderStrong"
-      color="app.textMuted"
-      fontFamily="inherit"
-      fontWeight="600"
-    >
-      {children}
-    </Box>
-  )
-}
-
-/** The shortcuts, under the round's panels. */
-function KeyLegend(): React.JSX.Element {
-  return (
-    <Stack gap="2" px="1" fontSize="12px" color="app.textFaint">
-      <Flex align="center" gap="2">
-        <Kbd>1–4</Kbd>
-        <Kbd>A–D</Kbd>
-        odgovor
-      </Flex>
-      <Flex align="center" gap="2">
-        <Kbd>Enter</Kbd>
-        <Kbd>→</Kbd>
-        naprej
-      </Flex>
-    </Stack>
-  )
 }
 
 /** Right and wrong so far, and the subject's accuracy over every round. */
@@ -130,41 +98,33 @@ export default function QuestionGeneratorTab(): React.JSX.Element {
     reset,
     retry,
     continueRound,
-    endRound
+    endRound,
+    round
   } = useQuizStore()
-  const [mistakesLeft, setMistakesLeft] = useState<number | null>(null)
-  const [stats, setStats] = useState<QuizStats | null>(null)
-  const answeredCount = Object.keys(answers).length
-
-  // After a review round, how many mistakes are still open for that selection.
-  useEffect(() => {
-    if (status !== 'finished' || mode !== 'review' || !selection) return
-    let current = true
-    setMistakesLeft(null)
-    window.api.questions
-      .stats()
-      .then((latest) => current && setMistakesLeft(countMistakes(latest, selection.razred, selection.predmet)))
-      .catch(() => {})
-    return () => {
-      current = false
-    }
-  }, [status, mode, selection])
-
+  const calculatorOpen = useCalculatorStore((state) => state.open)
+  const sheetHeight = useCalculatorStore((state) => state.sheetHeight)
   // The side panel's accuracy and open mistakes, refreshed after every answer.
-  // A local file read, never an AI call.
-  useEffect(() => {
-    if (status !== 'playing' && status !== 'finished') return
-    let current = true
-    window.api.questions
-      .stats()
-      .then((next) => current && setStats(next))
-      .catch(() => {})
-    return () => {
-      current = false
-    }
-  }, [status, answeredCount])
+  const answeredCount = Object.keys(answers).length
+  const stats = useQuizStats(status === 'playing' || status === 'finished' ? `${status}:${answeredCount}` : null)
+  // After a review round, how many mistakes are still open for that selection.
+  const mistakesLeft = stats && selection ? countMistakes(stats, selection.razred, selection.predmet) : null
 
   const activeTab = useNavStore((state) => state.tab)
+  // A review round can mix subjects: each review question carries its own.
+  const subjectNow = mode === 'review' ? (questions[index] as ReviewQuestion | undefined)?.predmet : config?.predmet
+  const calculator = status === 'playing' && subjectNow === 'Matematika'
+
+  // Each round starts with clean blackboards; Matura's are left alone.
+  useEffect(() => {
+    useBoardStore.getState().startRound('quiz', round)
+  }, [round])
+
+  // Neither the calculator nor a fullscreen board outlives the questions.
+  useEffect(() => {
+    if (status === 'playing') return
+    useCalculatorStore.getState().setOpen(false)
+    if (useBoardStore.getState().openFor?.startsWith('quiz:')) useBoardStore.getState().close()
+  }, [status])
 
   // Answer and move on from the keyboard. Every tab stays mounted, so this only
   // listens while the quiz is actually the tab on screen and a question is up.
@@ -172,6 +132,8 @@ export default function QuestionGeneratorTab(): React.JSX.Element {
     if (activeTab !== 'questions' || status !== 'playing') return
 
     const onKeyDown = (event: KeyboardEvent): void => {
+      // An open calculator or board takes the keyboard: a digit is a number there, not an answer.
+      if ((calculator && useCalculatorStore.getState().open) || useBoardStore.getState().openFor?.startsWith('quiz:')) return
       if (event.ctrlKey || event.altKey || event.metaKey || event.repeat) return
       if (isTypingTarget(event.target)) return
       const question = questions[index]
@@ -198,7 +160,7 @@ export default function QuestionGeneratorTab(): React.JSX.Element {
 
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [activeTab, status, questions, index, answers, answer, next])
+  }, [activeTab, status, questions, index, answers, answer, next, calculator])
 
   const results = questions.map((question, position) =>
     answers[position] === undefined ? undefined : answers[position] === question.pravilen
@@ -334,25 +296,43 @@ export default function QuestionGeneratorTab(): React.JSX.Element {
           </Box>
         }
         actions={
-          // Deliberately quiet, and away from the primary Naprej/Zaključi button.
-          <Button
-            h="32px"
-            px="3"
-            gap="1.5"
-            fontSize="13px"
-            {...secondaryButton}
-            borderColor="app.border"
-            borderRadius="8px"
-            color="app.textMuted"
-            _hover={{ bg: 'app.surfaceHover', color: 'app.text' }}
-            onClick={endRound}
-          >
-            <LuX /> Končaj kviz
-          </Button>
+          <Flex gap="2" wrap="wrap">
+            {calculator && (
+              <Button
+                h="32px"
+                px="3"
+                gap="1.5"
+                fontSize="13px"
+                {...secondaryButton}
+                borderRadius="8px"
+                {...(calculatorOpen ? { bg: 'app.accentSubtle', borderColor: 'app.accent', color: 'app.accent' } : {})}
+                aria-pressed={calculatorOpen}
+                onClick={() => useCalculatorStore.getState().setOpen(!calculatorOpen)}
+              >
+                <LuCalculator /> Računalo
+              </Button>
+            )}
+            {/* Deliberately quiet, and away from the primary Naprej/Zaključi button. */}
+            <Button
+              h="32px"
+              px="3"
+              gap="1.5"
+              fontSize="13px"
+              {...secondaryButton}
+              borderColor="app.border"
+              borderRadius="8px"
+              color="app.textMuted"
+              _hover={{ bg: 'app.surfaceHover', color: 'app.text' }}
+              onClick={endRound}
+            >
+              <LuX /> Končaj kviz
+            </Button>
+          </Flex>
         }
         aside={
           <>
             <RoundPanel right={right} wrong={wrong} predmet={review?.predmet ?? config?.predmet} stats={stats} />
+            <BoardCard boardId={`quiz:${question.id}`} tab="questions" calculator={calculator} />
             {openMistakes > 0 && selection && (
               <chakra.button
                 type="button"
@@ -385,7 +365,6 @@ export default function QuestionGeneratorTab(): React.JSX.Element {
                 </Flex>
               </chakra.button>
             )}
-            <KeyLegend />
           </>
         }
       >
@@ -403,6 +382,11 @@ export default function QuestionGeneratorTab(): React.JSX.Element {
             />
           </motion.div>
         </AnimatePresence>
+        {/* A phone's calculator sheet covers the end of the page: room to scroll clear of it. */}
+        {calculator && calculatorOpen && sheetHeight > 0 && (
+          <Box display={{ base: 'block', md: 'none' }} h={`${sheetHeight}px`} />
+        )}
+        {calculator && <Calculator tab="questions" />}
       </Page>
     )
   }

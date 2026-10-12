@@ -12,7 +12,6 @@ export const DEFAULT_IMPORTANCE: Importance = 2
 export interface Interest {
   id: string
   title: string
-  notes: string
   importance: Importance
   /** ISO 8601 */
   createdAt: string
@@ -22,22 +21,82 @@ export interface Interest {
 
 export interface InterestInput {
   title: string
-  notes?: string
   importance?: Importance
 }
 
 export type InterestPatch = Partial<InterestInput>
 
-/** Shape of the JSON file on disk. `version` lets us migrate later. */
-export interface InterestsFile {
-  version: 1
-  interests: Interest[]
-}
-
 export const MAX_TITLE_LENGTH = 120
-export const MAX_NOTES_LENGTH = 2000
 /** A reflection on a daily suggestion is one line; it also goes into the prompt, so it's kept short. */
 export const MAX_REFLECTION_LENGTH = 280
+
+/* ---------- Notes ---------- */
+
+export interface Note {
+  id: string
+  title: string
+  /**
+   * Markdown. A file attached to the note is a link to `attachment:<id>` (an
+   * image: `![1.00](attachment:<id>)`); a file on a PC is a `file:///` link.
+   */
+  body: string
+  pinned: boolean
+  /** ISO 8601 */
+  createdAt: string
+  /** ISO 8601 */
+  updatedAt: string
+}
+
+/** What a save sends. `pinned` left out keeps the note's own. */
+export interface NoteInput {
+  title: string
+  body: string
+  pinned?: boolean
+}
+
+export const MAX_NOTE_LENGTH = 100_000
+/** All notes are one Durable Object value, and a value can't pass 2 MB. */
+export const MAX_NOTES_BYTES = 1_900_000
+
+/** A file stored in the cloud with a note, sent and fetched in chunks. */
+export interface NoteAttachment {
+  id: string
+  noteId: string
+  name: string
+  mime: string
+  /** Bytes. */
+  size: number
+  chunks: number
+  createdAt: string
+}
+
+/** One chunk of an attachment, as fetched: the file's details ride along. */
+export interface AttachmentChunk extends NoteAttachment {
+  /** This chunk's bytes, base64. */
+  data: string
+}
+
+/**
+ * Raw bytes per request: a multiple of 3, so every full chunk is exactly 1 MiB
+ * of base64 with no padding, and the chunks join into one data: URL. Under
+ * the 2 MB a Durable Object value may hold, and quick for the Worker to pass.
+ */
+export const ATTACHMENT_CHUNK_BYTES = 768 * 1024
+export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
+
+/** A file on this PC, as a note links it. Desktop only. */
+export interface FileLink {
+  name: string
+  /** `file:///C:/…`, percent-encoded. */
+  url: string
+}
+
+/**
+ * How an export travels to the client that saves it: Markdown and text as
+ * text, Word and any attached file as base64, PDF as the HTML the desktop
+ * prints (no other client makes PDFs).
+ */
+export type NoteExportKind = 'md' | 'txt' | 'docx' | 'pdf' | 'file'
 
 /* ---------- Daily Suggestion (step 2) ---------- */
 
@@ -71,7 +130,8 @@ export interface DailyEntry {
   generatedAt: string | null
 }
 
-export type DailyState = 'no-interests' | 'no-api-key' | 'pending' | 'ready'
+/** 'off': daily suggestions are switched off in Settings, so nothing is generated. */
+export type DailyState = 'no-interests' | 'no-api-key' | 'off' | 'pending' | 'ready'
 
 export interface DailyView {
   state: DailyState
@@ -92,7 +152,11 @@ export interface SettingsInfo {
   defaultModel: string
   /** Self-set ceiling for the token meter; null = none. */
   dailyTokenBudget: number | null
+  /** Shared: false stops every device generating daily suggestions. */
+  dailyEnabled: boolean
   reminder: ReminderSettings
+  /** Android only: the nudge to do a 5-question quiz. Absent elsewhere, which hides it. */
+  quizReminder?: ReminderSettings
   /** Closing the window hides it to the tray instead of quitting. */
   closeToTray: boolean
   /** Launch at Windows sign-in. null where it can't be set: dev runs, which would register electron.exe. */
@@ -111,7 +175,9 @@ export interface SettingsPatch {
   model?: string
   /** null removes the budget. */
   dailyTokenBudget?: number | null
+  dailyEnabled?: boolean
   reminder?: ReminderSettings
+  quizReminder?: ReminderSettings
   closeToTray?: boolean
   openAtLogin?: boolean
 }
@@ -172,6 +238,16 @@ export interface QuizStats {
   })[]
   /** Open mistakes per subject and class, so the review button can count its own selection. */
   mistakes: { predmet: string; razred: string; count: number }[]
+  streak: QuizStreak
+}
+
+/** Days in a row with a 5-question quiz (at least 5 answers that local day). */
+export interface QuizStreak {
+  /** Ends today, or yesterday if today isn't done yet; 0 when broken. */
+  current: number
+  doneToday: boolean
+  /** The newest day with a quiz, or null if there has never been one. */
+  lastQuizDay: string | null
 }
 
 /* ---------- Cloud (desktop) ---------- */
@@ -209,12 +285,10 @@ export interface ExportResult {
 
 /** Caption-button colours, read from theme.css by the renderer. Each is #rrggbb. */
 export interface FrameColors {
-  /** Behind the minimise / maximise / close buttons — the page background. */
+  /** The page background: behind the minimise / maximise / close buttons, and the window's own before the page paints. */
   background: string
   /** The button glyphs. */
   symbols: string
-  /** The window's own background, shown before the page paints. */
-  appBg: string
 }
 
 /* ---------- Token usage meter ---------- */

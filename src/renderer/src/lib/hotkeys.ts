@@ -23,7 +23,7 @@ export function isActivatableButton(target: EventTarget | null): boolean {
 }
 
 /**
- * Ctrl+1…4 switch tabs in rail order and Ctrl+, opens Settings. These work even
+ * Ctrl+1…6 switch tabs in rail order and Ctrl+, opens Settings. These work even
  * while typing: a Ctrl chord never types a character.
  *
  * Matched on `code`, not `key`, so the digits work on any keyboard layout.

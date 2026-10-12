@@ -2,6 +2,7 @@ import { IPC } from '@shared/ipc'
 import type {
   InterestInput,
   InterestPatch,
+  NoteInput,
   QuestionRequest,
   QuizQuestion,
   SettingsPatch
@@ -18,6 +19,16 @@ import {
 import { DOC_NAMES, docs } from './docs'
 import { createInterest, listInterests, removeInterest, updateInterest } from './interests'
 import { exportMarkdown } from './markdown'
+import {
+  createAttachment,
+  getAttachmentChunk,
+  listNotes,
+  putAttachmentChunk,
+  removeAttachment,
+  removeNote,
+  saveNote
+} from './notes'
+import { maturaHistory, recordMatura, resetMatura } from './matura'
 import { generateQuestions, markQuestionsSeen } from './questions'
 import { getMistakes, getQuizStats, recordAnswer } from './quizHistory'
 import { getSettingsInfo, updateSettings, writeApiKey } from './settings'
@@ -54,6 +65,20 @@ const OPS: Record<string, Op> = {
   [IPC.questionsMistakes]: (filter: unknown, limit: unknown) => getMistakes(filter, limit),
 
   [IPC.usageGet]: () => getUsage(),
+
+  // Arguments are validated inside notes.ts.
+  [IPC.notesList]: () => listNotes(),
+  [IPC.notesSave]: (id: unknown, input: NoteInput) => saveNote(id, input),
+  [IPC.notesRemove]: (id: unknown) => removeNote(id),
+  [IPC.notesAttach]: (noteId: unknown, file: unknown) => createAttachment(noteId, file),
+  [IPC.notesAttachChunk]: (id: unknown, index: unknown, data: unknown) => putAttachmentChunk(id, index, data),
+  [IPC.notesAttachment]: (id: unknown, index: unknown) => getAttachmentChunk(id, index),
+  [IPC.notesDetach]: (id: unknown) => removeAttachment(id),
+
+  [IPC.maturaHistory]: () => maturaHistory(),
+  // Arguments are validated inside matura.ts; malformed ones are refused.
+  [IPC.maturaRecord]: (taskId: unknown, points: unknown, max: unknown) => recordMatura(taskId, points, max),
+  [IPC.maturaReset]: () => resetMatura(),
 
   // Reports only WHETHER a key exists — the key itself never leaves the cloud.
   [IPC.settingsGet]: () => getSettingsInfo(),

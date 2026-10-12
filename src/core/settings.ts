@@ -17,6 +17,8 @@ export interface SharedSettings {
   model: string
   /** Optional daily token ceiling, purely for the usage bar. null = no bar fill. */
   dailyTokenBudget: number | null
+  /** False when daily suggestions are switched off; stored only then. */
+  dailyEnabled: boolean
 }
 
 /** Fast, no thinking overhead — this is one short suggestion once a day. */
@@ -56,7 +58,8 @@ export async function readSettings(): Promise<SharedSettings> {
     // A stored name that isn't a plausible model id falls back rather than
     // being put into the URL.
     model: MODEL_PATTERN.test(model) ? model : DEFAULT_MODEL,
-    dailyTokenBudget: validBudget(raw.dailyTokenBudget) ? raw.dailyTokenBudget : null
+    dailyTokenBudget: validBudget(raw.dailyTokenBudget) ? raw.dailyTokenBudget : null,
+    dailyEnabled: raw.dailyEnabled !== false
   }
 }
 
@@ -82,33 +85,29 @@ export function writeApiKey(key: unknown): Promise<void> {
  * and nothing is half-saved. Device fields are ignored here.
  */
 export async function updateSettings(patch: SettingsPatch): Promise<void> {
-  const changes: ((raw: Record<string, unknown>) => void)[] = []
+  const model = typeof patch?.model === 'string' ? patch.model.trim() : ''
+  if (model && !MODEL_PATTERN.test(model)) {
+    throw new Error('A model name uses letters, digits, dots and dashes, like gemini-3.5-flash-lite.')
+  }
+  const budget = patch?.dailyTokenBudget
+  if (budget != null && !validBudget(budget)) {
+    throw new Error('The budget is a whole number of tokens, from 1 to 100,000,000.')
+  }
+  const enabled = patch?.dailyEnabled
+  if (enabled !== undefined && typeof enabled !== 'boolean') throw new Error('Daily suggestions are on or off.')
+  if (patch?.model === undefined && budget === undefined && enabled === undefined) return
 
-  if (patch?.model !== undefined) {
-    const model = typeof patch.model === 'string' ? patch.model.trim() : ''
-    if (model && !MODEL_PATTERN.test(model)) {
-      throw new Error('A model name uses letters, digits, dots and dashes, like gemini-3.5-flash-lite.')
-    }
+  await updateRaw((raw) => {
     // Empty, or the default spelled out, means "use the default".
-    changes.push((raw) => {
+    if (patch.model !== undefined) {
       if (model && model !== DEFAULT_MODEL) raw.model = model
       else delete raw.model
-    })
-  }
-
-  if (patch?.dailyTokenBudget !== undefined) {
-    const budget = patch.dailyTokenBudget
-    if (budget !== null && !validBudget(budget)) {
-      throw new Error('The budget is a whole number of tokens, from 1 to 100,000,000.')
     }
-    changes.push((raw) => {
-      if (budget === null) delete raw.dailyTokenBudget
-      else raw.dailyTokenBudget = budget
-    })
-  }
-
-  if (changes.length === 0) return
-  await updateRaw((raw) => changes.forEach((change) => change(raw)))
+    if (budget === null) delete raw.dailyTokenBudget
+    else if (budget !== undefined) raw.dailyTokenBudget = budget
+    if (enabled === true) delete raw.dailyEnabled
+    else if (enabled === false) raw.dailyEnabled = false
+  })
 }
 
 /**
@@ -116,12 +115,13 @@ export async function updateSettings(patch: SettingsPatch): Promise<void> {
  * The device fields are neutral defaults; the desktop replaces them with its own.
  */
 export async function getSettingsInfo(): Promise<SettingsInfo> {
-  const { geminiApiKey, model, dailyTokenBudget } = await readSettings()
+  const { geminiApiKey, model, dailyTokenBudget, dailyEnabled } = await readSettings()
   return {
     hasApiKey: Boolean(geminiApiKey),
     model,
     defaultModel: DEFAULT_MODEL,
     dailyTokenBudget,
+    dailyEnabled,
     reminder: { enabled: false, time: DEFAULT_REMINDER_TIME },
     closeToTray: false,
     openAtLogin: null

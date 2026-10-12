@@ -21,7 +21,7 @@ export const emptyBag = (): ShuffleBag => ({ drawn: [] })
 export function cycleProgress<T extends { id: string }>(
   items: T[],
   bag: ShuffleBag,
-  weight: (item: T) => number = () => 1
+  weight: (item: T) => number
 ): { drawn: number; total: number } {
   let drawn = 0
   let total = 0
@@ -33,23 +33,16 @@ export function cycleProgress<T extends { id: string }>(
   return { drawn, total }
 }
 
-export interface DrawResult<T> {
-  pick: T | null
-  bag: ShuffleBag
-}
-
 /**
  * @param items   the full pool; may have grown or shrunk since the last draw
  * @param bag     state from the previous draw
  * @param weight  how many times an item comes up per cycle (at least 1)
- * @param random  injectable for deterministic tests
  */
 export function drawFromBag<T extends { id: string }>(
   items: T[],
   bag: ShuffleBag,
-  weight: (item: T) => number = () => 1,
-  random: () => number = Math.random
-): DrawResult<T> {
+  weight: (item: T) => number
+): { pick: T | null; bag: ShuffleBag } {
   if (items.length === 0) return { pick: null, bag: emptyBag() }
 
   const ids = new Set(items.map((item) => item.id))
@@ -77,6 +70,6 @@ export function drawFromBag<T extends { id: string }>(
   // three draws is three times as likely, so its repeats don't bunch up at the
   // end of the cycle. With no weights this is a plain uniform pick.
   const tickets = pool.flatMap((item) => Array<T>(remaining(item)).fill(item))
-  const pick = tickets[Math.floor(random() * tickets.length) % tickets.length]
+  const pick = tickets[Math.floor(Math.random() * tickets.length)]
   return { pick, bag: { drawn: [...drawn, pick.id] } }
 }

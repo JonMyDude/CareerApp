@@ -248,6 +248,8 @@ The old data files stay there after the one-time upload, untouched, as a backup.
 11. **Done** — the [web version](#web-version): the data moved to a Cloudflare
     Worker + Durable Object, the desktop became a client of it, and the same UI
     runs in any browser behind Cloudflare Access.
+12. **Done** — the [Matura](#matura) tab: past poklicna matura tasks from Ric's
+    papers, one at a time, self-scored, with listening and an essay menu.
 
 ## Daily Suggestion, how it works
 
@@ -538,7 +540,41 @@ single-user and local, so every row would hold the same value.
 Every rule from the spec's Validacija section is enforced in `validate()`. A
 failing element is discarded silently and the call is repeated for the shortfall
 (bounded to 3 attempts). An error only reaches the user if *nothing* usable came
-back — a short batch is still shown.
+back — a short batch is still shown. On top of the spec, a question carrying
+escape debris (a literal `ž`, or a backslash before a non-ASCII letter) is
+dropped too: it can't be typeset or read.
+
+### Maths and formatting
+
+The prompt asks for maths in LaTeX between `$…$` in the question, the answers
+and the explanation (e.g. `$\frac{\sqrt{6}+\sqrt{2}}{4}$`), and allows
+`**bold**` for emphasis.
+
+- `components/RichText.tsx` typesets the maths with **KaTeX**. KaTeX is
+  bundled, fonts included, so nothing is fetched.
+- It understands `$…$` inline, and `$$…$$` or `\[…\]` on their own line. An
+  answer written as bare LaTeX with no `$` (as older questions were) is
+  typeset too.
+- A text that is only a formula gets full-size fractions. A display formula
+  wider than a phone scrolls sideways inside its card.
+- Around the maths it renders `**bold**`, `*italic*` and `` `code` ``.
+  Underscores stay literal, so English "___" gaps survive.
+- The splitting is in `lib/richText.ts` (`richText.test.ts`). A formula KaTeX
+  can't read shows as red source, not an error.
+
+### Calculator and blackboard
+
+The same tools as in Matura (see Matura → Računalo in tabla):
+
+- **Calculator:** on Matematika questions, via **Računalo** next to Končaj kviz
+  and on the board's toolbar.
+- **Blackboard:** on every question, as a card under Ta krog. Each question
+  gets its own board for the round.
+- **Shared, but separate:** the calculator and the boards are shared with the
+  Matura tab, but each tab only shows its own. Boards are scoped
+  (`quiz:` / `matura:` in `useBoardStore`), so starting a quiz never clears the
+  Matura boards. While either is open, the quiz's answer keys (1–4, A–D, Enter)
+  stand back.
 
 ### Answers are shuffled locally
 
@@ -669,18 +705,193 @@ tab stays mounted, so the listener checks. Keys from a text field are ignored,
 and so is Enter on a focused button, which the browser already clicks: handling
 it too would skip a question.
 
+### Angleščina
+
+The spec's prompt asks for one fact per question, all in Slovenian. For English
+that produced Slovenian trivia *about* English. `englishRules` in
+`src/core/ai.ts` is appended to the system prompt for Angleščina only, and the
+spec's prompt itself stays verbatim. It asks for use-of-English items in
+English, with the explanation in Slovenian, at the class's CEFR level:
+gimnazija goes from B1 in 1. letnik to B2 in 4. letnik (splošna matura), and
+each letnik has its own grammar. The `tema` is a grammar or vocabulary
+category, so `izogni_se` spreads questions across the syllabus.
+
+## Matura
+
+The fifth tab: real past **poklicna matura** tasks (Slovenščina, Matematika,
+Angleščina, Računalništvo) from Ric's published papers, never AI-generated. You pick filters,
+see one task at a time, reveal the official *navodila za ocenjevanje* and score
+yourself. The data is about 3,200 tasks from 2004–2025 (Računalništvo has only been
+published since 2020).
+
+### Where the content comes from
+
+The papers are © Državni izpitni center. They are downloaded once, on this PC,
+into the gitignored `matura-data/`, and then live only in your own Cloudflare
+account, behind Access. The app never contacts ric.si.
+
+```bash
+npm run matura:fetch
+```
+
+```bash
+npm run matura:build
+```
+
+1. `scripts/matura/fetch.ts` scrapes the three subject pages and downloads each
+   sitting's Slovenian pole, priloga and navodila to
+   `matura-data/pdf/<subject>/<year>-<rok>/`. It is resumable.
+2. `scripts/matura/build.ts` reads each PDF with pdf.js (text with positions),
+   finds every task, and renders each region as a WebP crop (2×, blank answer
+   space squeezed out). It writes `matura-data/out/catalog.json` and
+   `matura-data/review.html`, a contact sheet with any warnings at the top.
+   - Images are named by a hash, so a rerun renders only what changed.
+   - Pass `mat`, `slo` or `ang` to rebuild one subject.
+3. `npm run deploy` (and `dev:web`) copies `matura-data/out` into
+   `dist-web/matura` via `scripts/matura/publish.ts`.
+
+Tasks are shown as images, not text: maths formulas don't survive text
+extraction, and a crop is faithful for every year. Text is used only to find
+where each task starts and ends.
+
+### Segmentation (`scripts/matura/segment.ts`)
+
+Pure functions over pdf.js text items, unit-tested on synthetic pages
+(`segment.test.ts`; no copyrighted text is committed).
+
+| Subject | Paper | Answers |
+|---|---|---|
+| Matematika, Računalništvo | `N.` at the margin, restarting per part | `segmentNavodila`: the rubric table's first column |
+| Slovenščina IP1 | the same, longest run of numbers (the reading text has numbered paragraphs) | the same, under `IZPITNA POLA 1` |
+| Angleščina IP1/IP2 | `segmentNaloge`: "1. naloga", "Naloga 1:", "Del A" | the same, matched by pola, part and number; listening transcripts via `transcriptsOf` |
+| Essays (Slovenščina IP2, Angleščina's last pola) | `segmentEssays`: "1. Vodena interpretacija", "A) Krajši pisni sestavek" | the same headings under the essay pola's section |
+
+Papers vary a lot over 22 years, and the code handles each of these:
+
+- pages that are rotated or printed sideways;
+- 2004 fonts whose character codes are shifted by 29;
+- numbers split into separate items, and the old watermark;
+- answer tables printed side by side;
+- symbol-font bullets (◆, private-use code points) that would cut a table row
+  in half, so they're dropped as text.
+
+Points come from the navodila, checked against the paper. Each subject's total
+adds up for every sitting, and the build reports 0 warnings. To fix a bad cut,
+use `scripts/matura/overrides.json`, keyed by task id:
+
+- `skip`, `points` or `rubric` (the navodila's number for the task);
+- `regions` and `solution` (page, top and bottom, in PDF units).
+
+### In the app
+
+- **Serving**: `matura:catalog` and `matura:image` are answered by the Worker
+  from its static assets, after the Access check, as base64. That way the
+  desktop and Android get them the same way as the web. `/matura/*` is never
+  served directly.
+- **History**: the `matura-history` document holds the last and best score and
+  the number of attempts per task. "Ponastavi napredek", under the Napredek
+  bars and in Settings → Matura, empties it (`matura:reset`) after asking. It
+  can't be undone, and it applies on every device.
+- **Picking** (`src/shared/matura.ts`, `pickTasks`) has three modes:
+  - **Naključno**: tasks never attempted first, then the least recently
+    attempted.
+  - **Cela pola**: one sitting in exam order, with an optional countdown set to
+    the real exam time.
+  - **Ponovi zgrešene**: tasks last scored below full marks.
+- **Listening** (Angleščina from 2024): there is no recording, so "Predvajaj
+  posnetek" reads the official transcript aloud with the device's
+  `speechSynthesis`. Where there is no voice (most Android WebViews), the
+  transcript is offered as text. Otherwise it stays hidden until the solution is
+  shown.
+- **Pisni sestavki**: a menu below the setup lists the essay prompts per
+  sitting. Each one is timed to its own writing time (Angleščina's A and B
+  differ), "Pokaži merila" reveals the official criteria, and the score goes
+  into the same history.
+
+### Računalo in tabla
+
+Two tools for solving the task on screen instead of on paper. Both are built
+for the phone and work on the desktop and the web too.
+
+**Računalo** (Matematika and Računalništvo tasks, whose exams allow a pocket
+calculator; the button sits next to Pokaži rešitev,
+and on the board's toolbar):
+
+- Duolingo Math's keypad: x■, √, ⁿ√, ← →, digits, brackets, × ÷ + −, ⌫, %, =.
+  A power, root or bracket goes in as a box you fill. → or `)` steps out of it,
+  and ⌫ never leaves half a structure behind. Holding ⌫ clears everything.
+- **Znanstveno** adds inv, sin, cos, tan, DEG/RAD, ln, log, π, e and n!. With
+  inv, the functions turn into sin⁻¹ … and eˣ, 10ˣ. The mode and DEG/RAD are
+  remembered.
+- Results use a decimal comma and 12 significant digits, so 0,1 + 0,2 = 0,3 and
+  sin 180° = 0. A live result shows while typing. After =, an operator carries
+  the answer on and a digit starts afresh. Impossible calculations say why
+  (division by 0, an even root of a negative number, tan 90°…).
+- On a phone it's a bottom sheet over the tab bar, and the page gets room to
+  scroll the task clear of it. On a wide screen it's a card at the bottom right
+  that also takes the keyboard (digits, `+ - * / ^ ( ) % !`, Enter, Backspace,
+  ← →, Esc). While it's open, Enter and the digits don't reveal or score the
+  task underneath.
+- `src/shared/calc.ts` holds the expression model, the parser and the
+  formatting, all tested in `calc.test.ts`. There's no `eval`.
+
+**Tabla**, on every subject: a card under Ta krog with a preview of the task's
+board. Tapping it opens the board fullscreen: endless and squared like a maths
+notebook, every fifth line stronger.
+
+- **S Pen / pen:** draws with pressure. Holding the side button erases. Once a
+  pen has touched the board, fingers stop drawing, so a resting palm can't
+  scribble.
+- **Fingers:** one finger draws until a pen is used, then it pans. Two fingers
+  pinch-zoom (25–600 %) and pan.
+- **Mouse:** the left button draws and the middle one pans. Ctrl+wheel (and a
+  trackpad pinch) zooms at the cursor, and the wheel pans.
+- **Tools:** four chalk colours, an eraser, thin or thick lines, undo/redo
+  (Ctrl+Z / Ctrl+Y, 100 steps), clear (undoable too), and the zoom % button
+  fits the view to the drawing.
+- Lines are sized at the zoom they're drawn at, so zooming in lets you write
+  finer.
+- **Per task, for the round:** each task has its own board, and a new round
+  starts with clean ones. Nothing is saved to the cloud.
+- The board's colours are in `theme.css` (`--app-board`, `--app-chalk-*`) and
+  are the same in both themes. The geometry is in `lib/board.ts`
+  (`board.test.ts`), the boards in `store/useBoardStore.ts`.
+
+**Back** (Android's button, or the browser's) closes the topmost overlay, so the
+calculator before the board: `lib/backButton.ts`, with an
+`OnBackPressedCallback` in `MainActivity.java`. With nothing open, Back leaves
+the app as before.
+
 ## Android
 
 The same UI as an Android app (Capacitor, `android/`), a third client of the
 cloud. `src/renderer/src/androidApi.ts` is its `window.api`: the browser's data
 calls, sent to the cloud's full address with the Access service token, as the
-desktop does. Native HTTP (`CapacitorHttp`) means no CORS; the connection and
-the reminder live in the app's private Preferences. The Gemini key never
-reaches the phone.
+desktop does. Native HTTP (`CapacitorHttp`) means no CORS; the connection, the
+reminders and the widget's streak live in the app's private Preferences. The
+Gemini key never reaches the phone.
 
 - **Reminder:** local notifications set two weeks ahead each time the app loads
   today's suggestion — today's with the real text, the rest "your suggestion is
   waiting". Android doesn't guarantee exact timing; it may be a few minutes late.
+- **Quiz nudges:** Settings → Quiz reminder (off by default, 19:00), Duolingo-style.
+  A quiz day is a local day with at least 5 answers, and the streak counts them in
+  a row. It's worked out in the cloud and returned with the quiz stats
+  (`QuizStats.streak`, rules in `src/shared/quizReminders.ts`). Each time the phone
+  reads the stats (after every answer, and on every visit) it resets the nudges:
+  - none on a day that's already done;
+  - a 21:00 last call while a streak is about to break;
+  - after five idle days, one "taking a break" message, then nothing until the
+    next quiz.
+
+  Tapping one opens the Quiz tab on a 5-question round with the last setup.
+  Notification ids are 100–199; Daily's reminders keep 1–14.
+- **Streak widget:** "Quiz streak" in the launcher's widget list shows a flame
+  and the day count. The flame is blue-to-pink once today's quiz is done and grey
+  until then, and the count drops to 0 once the streak breaks.
+  `StreakWidget.java` reads the streak the app saves in Preferences
+  (`widgetStreak`), `WidgetPlugin.java` lets the app redraw it, and Android's
+  half-hourly update catches midnight. Tapping it opens the app.
 - **Export:** the Markdown file goes to the share sheet (Drive, Files, mail).
 - **Phone layout:** below 768px the rail is a bottom tab bar (this also applies
   to the website on a phone).
@@ -696,6 +907,76 @@ The APK is signed with `%APPDATA%\career-app-android\release.jks` (password in
 `keystore.properties` beside it) — keep both backed up: an update must be signed
 with the same key, or Android refuses it. Then Settings → Cloud on the phone:
 address + service token, as on the desktop.
+
+## Notes
+
+A notes workspace (`tabs/NotesTab.tsx`, `components/notes/`), not a `Page`: it
+fills the window edge to edge. The list is on the left (search ignores case and
+accents, pinned notes first, then the latest edit; each row shows its checklist
+and file counts), the open note fills the rest, and on wide windows a column
+beside it shows checklist progress, the outline and the note's files. No AI
+call anywhere.
+
+**Editor.** Milkdown's Crepe (`MarkdownEditor.tsx`): WYSIWYG Markdown with a `/`
+menu for blocks, a drag handle and + on every block, a toolbar on selection,
+checklists, tables, code blocks, maths and image blocks. Its AI feature is off
+(it would call out). The note is stored as Markdown; Crepe may tidy it as it
+loads (`*` for bullets), and that tidying is not counted as an edit. Its colours
+are mapped onto the app's in `theme.css`; titles and headings use the bundled
+Newsreader serif. Spellcheck is off: notes mix Slovenian and English.
+
+**Saving.** A note saves itself 0.8 s after typing stops, before another note
+opens, and when the window loses focus. `Ctrl+S` saves at once. A new note is
+stored on its first change, so an empty one leaves nothing behind. A note that
+changed on another device is shown as soon as it arrives, unless there are
+unsaved edits here. All notes share one Durable Object value (2 MB on the
+SQLite backend; `core/notes.ts` refuses a save past ~1.9 MB with a message);
+a note is capped at 100,000 characters.
+
+**Attachments** (paperclip, a drop, or a pasted screenshot) are copies stored in
+the cloud with the note, on every device, up to 25 MB each. They are kept apart
+from the notes document, in chunks of 768 KiB (`note-file:<id>:<n>`, listed in
+`note-attachments`): every chunk is one request, under a Durable Object value's
+2 MB and quick for the free plan's Worker. 768 KiB is a multiple of 3, so the
+base64 chunks join into one `data:` URL. In the Markdown an attachment is
+`attachment:<id>/<name>`; an image is a Crepe image block. Images are fetched
+through the API and shown as `data:` URLs (the CSP allows no `blob:` ones). On
+the desktop an attachment opens from the temp folder, marked as downloaded from
+the internet so Windows warns before running it; elsewhere it downloads or goes
+to the share sheet. Removing one from a note is undoable; the file itself is
+deleted with the note.
+
+**PC files** (desktop only) are `file:///` links, opened in place. Files picked
+with the screen button, or dropped on the "Link the file on this PC" target,
+open at once: the preload turns the picked `File`s into paths
+(`webUtils.getPathForFile`), and main remembers them in `config.json` →
+`linkedFiles`. A page can't make up such a `File`, so it can't add a path. Any
+other `file:` link — added on another PC, or typed — gets a native "Open …?"
+dialog first, before the path is even touched (a `\server` path would reach
+out). Right-click a file for Open / Show in Explorer / Copy path / Remove.
+
+Milkdown blanks any link `href` that isn't http, mailto and the like when it
+draws a link, so the link schema is extended (`MarkdownEditor.tsx`) to keep the
+address in `data-href` and read it back on paste.
+
+**Export** (`lib/noteExport.ts`): Markdown (attachments become plain file
+names), plain text, Word (.docx, built with `docx` from the editor's own
+Markdown tree: headings, lists, ☐/☑, tables, links, images) and PDF on the
+desktop (the renderer writes HTML, main prints it in a hidden window with
+scripts off, A4 with page numbers). Exported files are paper, so their few
+colours live in the export module, not in `theme.css`.
+
+**Expand** (`Ctrl+E`, `Esc` to leave) hides the rail and the list. Other keys:
+`Ctrl+N` new note, `Ctrl+F` search. On a phone the list and the note take turns,
+an open note hides the tab bar, and Back returns to the list.
+
+### The phone's tab bar
+
+Six tabs plus Settings were too many icons for a phone's bottom bar. It shows
+Daily, Quiz, Matura and Notes, and a **More** button that opens a small menu
+with the tabs marked `inMore` in `tabs/config.tsx` (Interests, Explanation),
+then Settings. More is highlighted while one of those is open, and Back closes
+the menu. The desktop rail is unchanged.
 
 ## Window frame
 
@@ -723,6 +1004,10 @@ main; the page then shows the settings read back from disk.
 - **Gemini**: API key (write-only), model (checked against
   `/^[a-z0-9][a-z0-9.-]{0,63}$/i` because it is interpolated into the request
   URL; a hand-edited bad one falls back to the default), daily token budget.
+- **Daily suggestions**: a switch, shared by every device (`dailyEnabled` in the
+  cloud's settings). Off, `generatable()` in `core/daily.ts` answers `off`, so
+  no device generates or rerolls, the desktop and Android daily reminders stay
+  quiet, and the Daily tab says so. The history stays.
 - **Daily reminder**: see below.
 - **Data**: export to Markdown.
 
@@ -733,7 +1018,8 @@ anything else in the file.
 
 | Keys | Does |
 |---|---|
-| `Ctrl+1` … `Ctrl+4` | Interests, Daily, Explanation, Quiz (the rail shows each) |
+| `Ctrl+1` … `Ctrl+6` | Interests, Daily, Explanation, Quiz, Matura, Notes (the rail shows each) |
+| `Ctrl+S` / `Ctrl+N` / `Ctrl+F` / `Ctrl+E` | Notes: save now, new note, search, expanded view (`Esc` leaves it) |
 | `Ctrl+,` | Settings |
 | `1–4` / `A–D`, `Enter` / `→` | answer and continue, in the quiz |
 
@@ -860,8 +1146,11 @@ and keep the window occluded rather than minimised.
 ## App icon
 
 `build/icon.ico` is the icon: a multi-size Windows icon (16, 24, 32, 48, 64,
-128, 256) generated from `src/renderer/src/logo.png`, which stays as the source
-artwork. `electron-builder.yml` stamps it into the `.exe`, and
+128, 256). The bars on a transparent background, drawn from a 1080px export of
+the artwork, except the 32x32, which is a hand-made bitmap kept as drawn. The
+rail's `src/renderer/src/logo.png` is the same artwork at 447px.
+
+`electron-builder.yml` stamps the `.ico` into the `.exe`, and
 `src/main/index.ts` passes it to BrowserWindow in dev, where there is no
 packaged `.exe` to take it from.
 
@@ -877,9 +1166,21 @@ whatever binary launched it.
 
 ### Regenerating it
 
-The `.ico` is generated, so it does not follow edits to `logo.png` on its own.
+The `.ico` is generated, so it does not follow edits to the artwork on its own.
 electron-builder produces one from a >=256px PNG: point `win.icon` at the PNG,
 run a build, and copy `dist/.icon-ico/icon.ico` back to `build/icon.ico`.
+electron-builder refuses an `.ico` without a 256x256 image, so a single-size
+icon can't be dropped in as it is.
+
+### Android
+
+The phone's launcher icon comes from `assets/icon-only.png` (1000x1000, full
+bleed). `android/app/src/main/res/mipmap-*/` holds it at each density:
+`ic_launcher_foreground` full size (the adaptive icon's 16.7% inset makes it fill
+the visible 72dp), `ic_launcher` with a 1/24 margin, `ic_launcher_round` clipped
+to a circle. The `drawable*/splash.png` launch screens are the icon, centred at
+28% of the short side on `#0E1014`. All of them are generated: redraw them from
+the PNG with `@napi-rs/canvas` (already a dev dependency) when it changes.
 
 ### Dev still shows the Electron icon in the taskbar
 

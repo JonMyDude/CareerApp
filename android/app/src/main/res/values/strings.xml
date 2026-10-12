@@ -4,4 +4,7 @@
     <string name="title_activity_main">Career App</string>
     <string name="package_name">com.jon.careerapp</string>
     <string name="custom_url_scheme">com.jon.careerapp</string>
+    <string name="widget_name">Quiz streak</string>
+    <string name="widget_label">day streak</string>
+    <string name="widget_description">Days in a row with a 5-question quiz</string>
 </resources>

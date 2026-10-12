@@ -42,9 +42,26 @@ export function shiftDay(key: string, delta: number): string {
   return todayKey(new Date(year, month - 1, day + delta))
 }
 
-export function computeProgress(entries: DailyEntry[], now = new Date(), windowDays = 30): Progress {
+/**
+ * Days in a row in `days`, ending today — or yesterday, if today isn't in it yet:
+ * the streak is still alive then, it just needs today. Shared with the quiz streak.
+ */
+export function currentStreak(
+  days: Pick<ReadonlySet<string>, 'has'>,
+  today: string
+): { streak: number; doneToday: boolean } {
+  const doneToday = days.has(today)
+  let streak = 0
+  for (let day = doneToday ? today : shiftDay(today, -1); days.has(day); day = shiftDay(day, -1)) streak++
+  return { streak, doneToday }
+}
+
+/** How many days the activity grid covers. */
+const WINDOW_DAYS = 30
+
+export function computeProgress(entries: DailyEntry[]): Progress {
   const counted = entries.filter((entry) => entry.suggestion)
-  const today = todayKey(now)
+  const today = todayKey()
 
   const perDay = new Map<string, number>()
   for (const entry of counted) {
@@ -53,11 +70,7 @@ export function computeProgress(entries: DailyEntry[], now = new Date(), windowD
     perDay.set(day, (perDay.get(day) ?? 0) + 1)
   }
 
-  const doneToday = perDay.has(today)
-  let currentStreak = 0
-  for (let day = doneToday ? today : shiftDay(today, -1); perDay.has(day); day = shiftDay(day, -1)) {
-    currentStreak++
-  }
+  const { streak, doneToday } = currentStreak(perDay, today)
 
   let longestStreak = 0
   let run = 0
@@ -93,13 +106,13 @@ export function computeProgress(entries: DailyEntry[], now = new Date(), windowD
       .filter((group) => open(group) >= 2)
       .sort((a, b) => open(b) - open(a) || a.done / a.total - b.done / b.total)[0] ?? null
 
-  const lastDays = Array.from({ length: windowDays }, (_, index) => {
-    const date = shiftDay(today, index - windowDays + 1)
+  const lastDays = Array.from({ length: WINDOW_DAYS }, (_, index) => {
+    const date = shiftDay(today, index - WINDOW_DAYS + 1)
     return { date, count: perDay.get(date) ?? 0 }
   })
 
   return {
-    currentStreak,
+    currentStreak: streak,
     doneToday,
     longestStreak,
     done: counted.filter((entry) => entry.done).length,

@@ -1,5 +1,6 @@
 import { createHash, randomInt, randomUUID } from 'node:crypto'
 import { MAX_QUESTIONS, MIN_QUESTIONS } from '@shared/curriculum'
+import { createQueue } from '@shared/queue'
 import type { QuestionRequest, QuizQuestion } from '@shared/types'
 import { generateQuizQuestions, type RawQuizQuestion } from './ai'
 import { docs } from './docs'
@@ -29,7 +30,6 @@ interface SeenQuestion {
 }
 
 interface QuestionsFile {
-  version: 1
   topics: SeenTopic[]
   hashes: SeenQuestion[]
 }
@@ -52,19 +52,14 @@ const MAX_ATTEMPTS = 3
 const issuedHashes = new Set<string>()
 
 /** Serialises the read-modify-write in markQuestionsSeen. */
-let writeQueue: Promise<unknown> = Promise.resolve()
+const queue = createQueue()
 
 async function read(): Promise<QuestionsFile> {
   const parsed = (await docs().read('questions')) as Partial<QuestionsFile> | null
   return {
-    version: 1,
     topics: Array.isArray(parsed?.topics) ? parsed.topics : [],
     hashes: Array.isArray(parsed?.hashes) ? parsed.hashes : []
   }
-}
-
-function write(data: QuestionsFile): Promise<void> {
-  return docs().write('questions', data)
 }
 
 /**
@@ -90,6 +85,9 @@ export function hashQuestion(text: string): string {
   return createHash('sha256').update(normaliseQuestion(text)).digest('hex').slice(0, 32)
 }
 
+/** A literal "ž", or a backslash before a non-ASCII letter: never valid LaTeX or prose. */
+const ESCAPE_DEBRIS = /\\u[0-9a-fA-F]{4}|\\[^\x00-\x7F]/
+
 /**
  * Every condition from the spec's Validacija section. An element failing any of
  * them is discarded silently — the user is never shown a validation error.
@@ -113,6 +111,9 @@ function validate(raw: RawQuizQuestion, seenHashes: Set<string>): QuizQuestion |
   if (!Number.isInteger(pravilen) || (pravilen as number) < 0 || (pravilen as number) > 3) {
     return null
   }
+
+  // Escape debris from the model ("\šž" in a formula) can't be typeset or read: drop the question.
+  if ([vprasanje, razlaga, ...odgovori].some((text) => ESCAPE_DEBRIS.test(text))) return null
 
   // All four answers distinct, compared lowercase and trimmed.
   const normalised = odgovori.map((answer) => answer.trim().toLowerCase())
@@ -223,7 +224,7 @@ export async function generateQuestions(input: QuestionRequest): Promise<QuizQue
  * pool and its topics stay out of izogni_se.
  */
 export function markQuestionsSeen(predmet: string, questions: QuizQuestion[]): Promise<void> {
-  const next = writeQueue.then(async () => {
+  return queue(async () => {
     if (!predmet || questions.length === 0) return
 
     const data = await read()
@@ -241,9 +242,6 @@ export function markQuestionsSeen(predmet: string, questions: QuizQuestion[]): P
     // Keep both lists bounded — oldest first, so slicing from the end keeps recent.
     data.topics = data.topics.slice(-TOPIC_WINDOW * 20)
     data.hashes = data.hashes.slice(-HASH_LIMIT)
-    await write(data)
+    await docs().write('questions', data)
   })
-
-  writeQueue = next.catch(() => {})
-  return next
 }

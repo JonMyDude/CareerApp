@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react'
 import { Box, Button, Flex, Heading, Input, Spinner, Stack, Text } from '@chakra-ui/react'
 import { LuBellRing, LuCheck, LuFileDown, LuMonitor, LuMoon, LuSun } from 'react-icons/lu'
 import { TIME_PATTERN } from '@shared/reminder'
-import type { SettingsInfo, SettingsPatch } from '@shared/types'
+import type { ReminderSettings, SettingsInfo, SettingsPatch } from '@shared/types'
 import ApiKeyPanel from '../components/ApiKeyPanel'
 import CloudSection from '../components/CloudSection'
 import Page from '../components/Page'
+import ResetMaturaProgress from '../components/ResetMaturaProgress'
 import SegmentedControl from '../components/SegmentedControl'
 import ToggleSwitch from '../components/ToggleSwitch'
 import { useHistoryExport } from '../lib/exportHistory'
 import { ipcErrorMessage } from '../store/ipcError'
+import { useDailyStore } from '../store/useDailyStore'
 import { useSettingsStore } from '../store/useSettingsStore'
 import { useUsageStore } from '../store/useUsageStore'
 import { card, field, primaryButton, quietButton, secondaryButton } from '../theme/styles'
@@ -234,6 +236,40 @@ function BudgetField({ settings }: { settings: SettingsInfo }): React.JSX.Elemen
   )
 }
 
+/** Off: no device generates (or rerolls) a daily suggestion, and the daily reminder stays quiet. */
+function DailyToggle({ settings }: { settings: SettingsInfo }): React.JSX.Element {
+  const update = useSettingsStore((state) => state.update)
+  const [error, setError] = useState<string | null>(null)
+
+  async function toggle(dailyEnabled: boolean): Promise<void> {
+    setError(null)
+    try {
+      await update({ dailyEnabled })
+      // The Daily tab shows the change at once, generating today's if it was just turned on.
+      void useDailyStore.getState().load()
+    } catch (failure) {
+      setError(ipcErrorMessage(failure))
+    }
+  }
+
+  return (
+    <>
+      <SwitchRow
+        label="Suggest something each day"
+        hint="Off: no new suggestions are generated on any device, and the daily reminder stays quiet. Your history stays."
+        // A cloud from before this setting sends nothing: that means on.
+        checked={settings.dailyEnabled !== false}
+        onChange={(enabled) => void toggle(enabled)}
+      />
+      {error && (
+        <Text fontSize="12px" color="app.danger" role="alert">
+          {error}
+        </Text>
+      )}
+    </>
+  )
+}
+
 function SwitchRow({
   label,
   hint,
@@ -274,12 +310,37 @@ const TEST_MESSAGES = desktop
       unknown: "Sent, but Android didn't confirm it."
     }
 
-function ReminderSection({ settings }: { settings: SettingsInfo }): React.JSX.Element {
+/** The two reminders: Daily's suggestion everywhere native, and Android's quiz nudge. */
+const REMINDER_TEXT = {
+  daily: {
+    label: 'Remind me each day',
+    hint: desktop
+      ? "A Windows notification with today's suggestion. If today's isn't written yet, it's generated then — the same single call opening the app would make."
+      : "A notification with today's suggestion once you've opened the app that day; otherwise a nudge to open it. Set two weeks ahead each time you open the app."
+  },
+  quiz: {
+    label: 'Nudge me to do a 5-question quiz',
+    hint: "None on days you've done one. While a streak is about to break there's a last call at 21:00 too, and after five quiet days the nudges pause until your next quiz. Tapping one starts the quiz with your last setup."
+  }
+}
+
+function ReminderSection({
+  kind,
+  reminder,
+  settings
+}: {
+  kind: 'daily' | 'quiz'
+  reminder: ReminderSettings
+  settings: SettingsInfo
+}): React.JSX.Element {
   const update = useSettingsStore((state) => state.update)
-  const [time, setTime] = useState(settings.reminder.time)
+  const [time, setTime] = useState(reminder.time)
   const [error, setError] = useState<string | null>(null)
   const [testing, setTesting] = useState(false)
   const [tested, setTested] = useState<keyof typeof TEST_MESSAGES | null>(null)
+  const text = REMINDER_TEXT[kind]
+  const patchFor = (value: ReminderSettings): SettingsPatch =>
+    kind === 'quiz' ? { quizReminder: value } : { reminder: value }
 
   async function save(patch: SettingsPatch): Promise<void> {
     setError(null)
@@ -291,19 +352,19 @@ function ReminderSection({ settings }: { settings: SettingsInfo }): React.JSX.El
   }
 
   function saveTime(): void {
-    if (time === settings.reminder.time) return
+    if (time === reminder.time) return
     if (!TIME_PATTERN.test(time)) {
       setError('Pick a reminder time like 09:00.')
       return
     }
-    void save({ reminder: { enabled: settings.reminder.enabled, time } })
+    void save(patchFor({ enabled: reminder.enabled, time }))
   }
 
   async function sendTest(): Promise<void> {
     setTesting(true)
     setTested(null)
     try {
-      const { shown } = await window.api.reminder.test()
+      const { shown } = await window.api.reminder.test(kind)
       setTested(shown === true ? 'shown' : shown === false ? 'refused' : 'unknown')
     } catch (failure) {
       setError(ipcErrorMessage(failure))
@@ -315,21 +376,17 @@ function ReminderSection({ settings }: { settings: SettingsInfo }): React.JSX.El
   return (
     <>
       <SwitchRow
-        label="Remind me each day"
-        hint={
-          desktop
-            ? "A Windows notification with today's suggestion. If today's isn't written yet, it's generated then — the same single call opening the app would make."
-            : "A notification with today's suggestion once you've opened the app that day; otherwise a nudge to open it. Set two weeks ahead each time you open the app."
-        }
-        checked={settings.reminder.enabled}
-        onChange={(enabled) => void save({ reminder: { enabled, time: settings.reminder.time } })}
+        label={text.label}
+        hint={text.hint}
+        checked={reminder.enabled}
+        onChange={(enabled) => void save(patchFor({ enabled, time: reminder.time }))}
       />
-      <Field label="Time" htmlFor="settings-reminder-time">
+      <Field label="Time" htmlFor={`settings-${kind}-time`}>
         <Input
-          id="settings-reminder-time"
+          id={`settings-${kind}-time`}
           type="time"
           value={time}
-          disabled={!settings.reminder.enabled}
+          disabled={!reminder.enabled}
           onChange={(event) => setTime(event.target.value)}
           // Saved once the user leaves the field; a time input changes per segment.
           onBlur={saveTime}
@@ -341,7 +398,7 @@ function ReminderSection({ settings }: { settings: SettingsInfo }): React.JSX.El
         />
       </Field>
       {/* The tray and Start with Windows are the desktop's alone. */}
-      {desktop && (
+      {desktop && kind === 'daily' && (
         <>
           <SwitchRow
             label="Keep running in the tray"
@@ -510,6 +567,10 @@ export default function SettingsTab(): React.JSX.Element {
           )}
         </Section>
 
+        <Section title="Daily suggestions" description="Shared by every device.">
+          {settings ? <DailyToggle settings={settings} /> : <Pending error={error} />}
+        </Section>
+
         {/* A browser tab can't nudge you at 9:00. */}
         {native && (
           <Section
@@ -520,6 +581,8 @@ export default function SettingsTab(): React.JSX.Element {
               <ReminderSection
                 // Remount when the saved time changes elsewhere, so the draft follows it.
                 key={`reminder:${settings.reminder.time}`}
+                kind="daily"
+                reminder={settings.reminder}
                 settings={settings}
               />
             ) : (
@@ -528,11 +591,30 @@ export default function SettingsTab(): React.JSX.Element {
           </Section>
         )}
 
+        {/* Android only: the phone sets it, so it's absent everywhere else. */}
+        {settings?.quizReminder && (
+          <Section title="Quiz reminder" description="A daily nudge to keep your quiz streak going.">
+            <ReminderSection
+              key={`quiz:${settings.quizReminder.time}`}
+              kind="quiz"
+              reminder={settings.quizReminder}
+              settings={settings}
+            />
+          </Section>
+        )}
+
         <Section
           title="Data"
           description="Everything the app keeps is stored in your Career App cloud, on Cloudflare."
         >
           <ExportRow />
+        </Section>
+
+        <Section
+          title="Matura"
+          description="Your self-scored points on past papers, kept in the cloud. Resetting them clears the Napredek bars and Ponovi zgrešene on every device."
+        >
+          <ResetMaturaProgress />
         </Section>
       </Stack>
     </Page>

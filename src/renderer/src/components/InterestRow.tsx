@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Box, Button, chakra, Flex, IconButton, Input, Text } from '@chakra-ui/react'
+import { Box, chakra, Flex, IconButton, Input, Text } from '@chakra-ui/react'
 import { AnimatePresence, motion } from 'motion/react'
 import { LuCheck, LuPencil, LuTrash2, LuX } from 'react-icons/lu'
 import { IMPORTANCE_LABELS, MAX_TITLE_LENGTH, type Importance, type Interest } from '@shared/types'
 import { useInterestsStore } from '../store/useInterestsStore'
 import { crossfade } from '../theme/motion'
-import { field, iconButton, quietButton } from '../theme/styles'
+import { field, iconButton } from '../theme/styles'
+import ConfirmDelete from './ConfirmDelete'
 
 interface Props {
   interest: Interest
@@ -160,58 +161,26 @@ export default function InterestRow({ interest, meta, first }: Props): React.JSX
               onChange={(importance) => void edit(interest.id, { importance }).catch(() => {})}
             />
 
-            <AnimatePresence mode="wait" initial={false}>
-              {confirmingDelete ? (
-                <motion.div
-                  key="confirm"
-                  variants={crossfade}
-                  initial="hidden"
-                  animate="shown"
-                  exit="exit"
-                  style={{ display: 'flex', alignItems: 'center', gap: 4 }}
-                >
-                  <Text fontSize="13px" color="app.textMuted" mr="1">
-                    Delete?
-                  </Text>
-                  <Button
-                    size="xs"
-                    borderRadius="7px"
-                    bg="app.danger"
-                    color="app.accentFg"
-                    _hover={{ bg: 'app.dangerHover' }}
-                    onClick={() => void remove(interest.id)}
-                  >
-                    Yes
-                  </Button>
-                  <Button size="xs" {...quietButton} borderRadius="7px" onClick={() => setConfirmingDelete(false)}>
-                    No
-                  </Button>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="actions"
-                  variants={crossfade}
-                  initial="hidden"
-                  animate="shown"
-                  exit="exit"
-                  style={{ display: 'flex', alignItems: 'center', gap: 2 }}
-                >
-                  <IconButton aria-label={`Edit ${interest.title}`} title="Edit" size="xs" {...iconButton} onClick={startEditing}>
-                    <LuPencil />
-                  </IconButton>
-                  <IconButton
-                    aria-label={`Delete ${interest.title}`}
-                    title="Delete"
-                    size="xs"
-                    {...iconButton}
-                    _hover={{ bg: 'app.surfaceHover', color: 'app.danger' }}
-                    onClick={() => setConfirmingDelete(true)}
-                  >
-                    <LuTrash2 />
-                  </IconButton>
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <ConfirmDelete
+              size="xs"
+              confirming={confirmingDelete}
+              onYes={() => void remove(interest.id)}
+              onNo={() => setConfirmingDelete(false)}
+            >
+              <IconButton aria-label={`Edit ${interest.title}`} title="Edit" size="xs" {...iconButton} onClick={startEditing}>
+                <LuPencil />
+              </IconButton>
+              <IconButton
+                aria-label={`Delete ${interest.title}`}
+                title="Delete"
+                size="xs"
+                {...iconButton}
+                _hover={{ bg: 'app.surfaceHover', color: 'app.danger' }}
+                onClick={() => setConfirmingDelete(true)}
+              >
+                <LuTrash2 />
+              </IconButton>
+            </ConfirmDelete>
           </motion.div>
         )}
       </AnimatePresence>

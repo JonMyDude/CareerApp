@@ -29,12 +29,15 @@
   --app-text-faint: #939ba6;
 
   /* Accent */
-  --app-accent: #2f6feb;
-  --app-accent-hover: #2559c4;
-  --app-accent-subtle: #e8f0fe;
+  /* The icon's steel blue, and its pink for the gradient's far end. */
+  --app-accent: #3a64b0;
+  --app-accent-hover: #2f5394;
+  --app-accent-subtle: #e9eff9;
   /* Between the accent and the border: a day with one thing done. */
-  --app-accent-muted: #759de9;
+  --app-accent-muted: #8aa6d6;
   --app-accent-fg: #ffffff;
+  --app-brand-pink: #b44fbf;
+  --app-gradient: linear-gradient(120deg, var(--app-accent), var(--app-brand-pink));
 
   /* Feedback */
   --app-danger: #d13b3b;
@@ -57,20 +60,46 @@
   /* Controls */
   --app-switch-knob: #ffffff;
 
+  /* Matura: the exam pages are printed paper, white in both themes */
+  --app-paper: #ffffff;
+  --app-paper-brightness: 1;
+
+  /* Matura: the blackboard and its chalk, dark in both themes the way the paper stays white */
+  --app-board: #18201d;
+  --app-board-grid: rgba(233, 240, 236, 0.07);
+  --app-board-grid-major: rgba(233, 240, 236, 0.15);
+  --app-chalk-white: #f1f4f2;
+  --app-chalk-yellow: #f6dc7b;
+  --app-chalk-blue: #8fc1ff;
+  --app-chalk-pink: #f2aef6;
+
+  /* Phone tab bar: the rail, see-through over the page scrolling under it */
+  --app-bar-bg: rgba(234, 236, 240, 0.82);
+
+  /* Notes: a warm sheet of paper beside a cooler list */
+  --app-note-paper: #fffefb;
+  --app-note-sidebar: #f0f1f4;
+  /* Over the note while files are dragged onto it */
+  --app-drop-veil: rgba(245, 246, 248, 0.72);
+  /* Pop-up menus float higher than cards */
+  --app-menu-shadow: 0 12px 32px -10px rgba(16, 24, 40, 0.28), 0 2px 6px rgba(16, 24, 40, 0.08);
+
   /* Effects */
-  --app-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.1);
+  --app-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 4px 12px -4px rgba(16, 24, 40, 0.08);
+  --app-glow: radial-gradient(1100px 520px at 100% -10%, rgba(58, 100, 176, 0.07), transparent 70%),
+    radial-gradient(800px 420px at 0% 110%, rgba(180, 79, 191, 0.05), transparent 70%);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
 
   /* Surfaces */
-  --app-bg: #131519;
-  --app-surface: #1b1e24;
-  --app-surface-subtle: #20242b;
-  --app-surface-hover: #262b33;
-  --app-border: #2e333c;
-  --app-border-strong: #414853;
+  --app-bg: #121419;
+  --app-surface: #191c23;
+  --app-surface-subtle: #1f232b;
+  --app-surface-hover: #252a34;
+  --app-border: #2a303a;
+  --app-border-strong: #3e4653;
 
   /* Text */
   --app-text: #e8eaed;
@@ -78,11 +107,13 @@
   --app-text-faint: #6b7482;
 
   /* Accent */
-  --app-accent: #4d8bff;
-  --app-accent-hover: #6b9dff;
-  --app-accent-subtle: #1c2740;
-  --app-accent-muted: #4168b1;
+  --app-accent: #78a6e0;
+  --app-accent-hover: #94bbec;
+  --app-accent-subtle: #1b2537;
+  --app-accent-muted: #44628f;
   --app-accent-fg: #0e1116;
+  --app-brand-pink: #f2aef6;
+  --app-gradient: linear-gradient(120deg, var(--app-accent), var(--app-brand-pink));
 
   /* Feedback */
   --app-danger: #f2645a;
@@ -104,8 +135,31 @@
   /* Controls */
   --app-switch-knob: #e8eaed;
 
+  /* Matura: still paper, dimmed so it doesn't glare */
+  --app-paper: #ffffff;
+  --app-paper-brightness: 0.86;
+
+  /* Matura: the same blackboard */
+  --app-board: #18201d;
+  --app-board-grid: rgba(233, 240, 236, 0.07);
+  --app-board-grid-major: rgba(233, 240, 236, 0.15);
+  --app-chalk-white: #f1f4f2;
+  --app-chalk-yellow: #f6dc7b;
+  --app-chalk-blue: #8fc1ff;
+  --app-chalk-pink: #f2aef6;
+
+  --app-bar-bg: rgba(14, 16, 20, 0.8);
+
+  --app-note-paper: #16181e;
+  --app-note-sidebar: #111318;
+  --app-drop-veil: rgba(18, 20, 25, 0.72);
+  --app-menu-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.45);
+
   /* Effects */
-  --app-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --app-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 16px -6px rgba(0, 0, 0, 0.5);
+  /* The icon's diagonal light: blue from the top right, a hint of pink below */
+  --app-glow: radial-gradient(1100px 520px at 100% -10%, rgba(120, 166, 224, 0.09), transparent 70%),
+    radial-gradient(800px 420px at 0% 110%, rgba(242, 174, 246, 0.05), transparent 70%);
 }
 
 html,
@@ -130,7 +184,7 @@ body {
 
 /* The window chrome is not ours to style, but text selection is. */
 ::selection {
-  background: var(--app-accent-subtle);
+  background: var(--app-accent-muted);
   color: var(--app-text);
 }
 
@@ -138,5 +192,95 @@ body {
 @keyframes app-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/*
+ * Notes. Titles and headings in a bundled serif (Newsreader), body text in
+ * the app's Archivo: the editor reads as a page, not a form.
+ */
+:root {
+  --app-font-serif: 'Newsreader Variable', Georgia, Cambria, serif;
+}
+
+/* Crepe, the notes editor, takes its colours from the app's. */
+.milkdown {
+  --crepe-color-background: transparent;
+  --crepe-color-on-background: var(--app-text);
+  --crepe-color-surface: var(--app-surface);
+  --crepe-color-surface-low: var(--app-surface-subtle);
+  --crepe-color-on-surface: var(--app-text);
+  --crepe-color-on-surface-variant: var(--app-text-muted);
+  --crepe-color-outline: var(--app-border-strong);
+  --crepe-color-primary: var(--app-accent);
+  --crepe-color-secondary: var(--app-accent-subtle);
+  --crepe-color-on-secondary: var(--app-text);
+  --crepe-color-inverse: var(--app-text);
+  --crepe-color-on-inverse: var(--app-surface);
+  --crepe-color-inline-code: var(--app-brand-pink);
+  --crepe-color-error: var(--app-danger);
+  --crepe-color-hover: var(--app-surface-hover);
+  --crepe-color-selected: var(--app-accent-subtle);
+  --crepe-color-inline-area: var(--app-surface-hover);
+  --crepe-base-font-size: 16px;
+  --crepe-font-title: var(--app-font-serif);
+  --crepe-font-default: 'Archivo Variable', 'Segoe UI', sans-serif;
+  --crepe-font-code: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --crepe-shadow-1: var(--app-shadow);
+  --crepe-shadow-2: var(--app-menu-shadow);
+}
+
+/* The page has its own margins; Crepe's leaves room on the left for the block handle. */
+.note-editor .milkdown .ProseMirror {
+  padding: 8px 0 40px 0;
+  line-height: 1.7;
+}
+
+/* Files in a note: chips, a paperclip for an attachment, a screen for a file on this PC. */
+.note-editor .milkdown .ProseMirror a[data-href^='attachment:'],
+.note-editor .milkdown .ProseMirror a[data-href^='file:'] {
+  padding: 1px 8px 1px 6px;
+  border-radius: 7px;
+  background: var(--app-accent-subtle);
+  color: var(--app-text);
+  font-weight: 550;
+  text-decoration: none;
+  cursor: pointer;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.note-editor .milkdown .ProseMirror a[data-href^='file:'] {
+  background: var(--app-success-subtle);
+}
+.note-editor .milkdown .ProseMirror a[data-href^='attachment:']::before,
+.note-editor .milkdown .ProseMirror a[data-href^='file:']::before {
+  content: '';
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin: 0 5px -1px 0;
+  background: var(--app-accent);
+  -webkit-mask: var(--note-icon) center / contain no-repeat;
+  mask: var(--note-icon) center / contain no-repeat;
+  --note-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48'/%3E%3C/svg%3E");
+}
+.note-editor .milkdown .ProseMirror a[data-href^='file:']::before {
+  background: var(--app-success);
+  --note-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='3' width='20' height='14' rx='2'/%3E%3Cpath d='M8 21h8M12 17v4'/%3E%3C/svg%3E");
+}
+.note-editor .milkdown .ProseMirror a[data-href^='attachment:']:hover,
+.note-editor .milkdown .ProseMirror a[data-href^='file:']:hover {
+  filter: brightness(0.96);
+}
+/* A phone or a browser can't open a file on a PC. */
+.note-no-pc .milkdown .ProseMirror a[data-href^='file:'] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* The calculator's caret. */
+@keyframes app-blink {
+  50% {
+    opacity: 0;
   }
 }

@@ -8,8 +8,9 @@ project root as `CLAUDE.md` so it's loaded automatically.
 A Windows desktop app, the same app on the web, and an Android app
 (Capacitor, `android/`), built in React, for
 tracking learning interests and generating daily prompts to explore them. Both
-read and write one copy of the data in the user's own Cloudflare account. Four tabs plus a Settings page
-(the gear at the bottom of the rail).
+read and write one copy of the data in the user's own Cloudflare account. Six tabs plus a Settings page
+(the gear at the bottom of the rail; on a phone, Interests, Explanation and
+Settings sit behind the bottom bar's More button).
 
 ## The tabs
 
@@ -31,7 +32,27 @@ read and write one copy of the data in the user's own Cloudflare account. Four t
 
 4. **Question Generator** — an AI-generated Slovenian-curriculum quiz, per
    GEMINI_PROMPT_SPEC.md (see the build order note below). Also: review past
-   mistakes (no AI call) and accuracy stats per subject.
+   mistakes (no AI call) and accuracy stats per subject. Maths in questions is
+   LaTeX, typeset with bundled KaTeX; Matematika questions get the Matura
+   calculator, and every question a blackboard under Ta krog. On Android, a
+   Duolingo-style daily nudge to do a 5-question quiz, with a quiz streak and a
+   home-screen streak widget.
+
+5. **Matura** — real past poklicna matura tasks (Slovenščina, Matematika,
+   Angleščina, Računalništvo) cut from Ric's papers by `scripts/matura`, never AI. One task at
+   a time, reveal the official navodila, self-score. Includes listening (from
+   the transcript), an essay menu, a Duolingo-style calculator with a
+   scientific mode on Matematika and Računalništvo tasks, and a squared blackboard per task (S Pen,
+   pinch-zoom) under the Ta krog card. The papers are © Državni izpitni center:
+   they stay in the gitignored `matura-data/` and the user's own cloud, and
+   are never committed. See README.md → Matura.
+
+6. **Notes** — a Markdown notes workspace (Milkdown Crepe): checklists,
+   headings, tables, code, search, pins, autosave, an expanded view. Files can
+   be attached (stored in the cloud in chunks) or, on the desktop, linked from
+   the PC and opened in place. Export to Markdown, text, Word and (desktop)
+   PDF. No AI call. It fills the window instead of using `Page`. See
+   README.md → Notes.
 
 ## Explicitly out of scope (don't build this)
 
@@ -65,7 +86,8 @@ file-by-file layout.
   `src/renderer/src/store/`. `useInterestsStore.ts` is still the only caller of
   `window.api.interests`.
 - **Storage**: one JSON document per former file (interests, daily, questions,
-  quiz-history, usage, settings) in a single Cloudflare Durable Object, owned
+  quiz-history, usage, settings, matura-history, notes, note-attachments,
+  plus attachment chunks) in a single Cloudflare Durable Object, owned
   by `src/core` through the `Docs` seam in `core/docs.ts`. Deliberately not a
   relational schema — they're flat lists, don't over-engineer it. The desktop
   keeps only its own `config.json` and `window-theme.json` in
@@ -115,7 +137,7 @@ starting the next:
    page; keyboard shortcuts; reflection notes, progress & streaks, history
    filter/search and Markdown export on Daily; quiz mistake review and stats;
    the daily reminder with tray and Start with Windows; the web version with
-   cloud sync. README.md has a section for each.
+   cloud sync; the Matura tab. README.md has a section for each.
 
 ## Full learning roadmap
 

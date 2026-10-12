@@ -4,8 +4,9 @@ import { AnimatePresence, motion } from 'motion/react'
 import { LuBookOpen, LuCheck, LuPencilLine, LuShuffle, LuTrash2 } from 'react-icons/lu'
 import { MAX_REFLECTION_LENGTH, type DailyEntry } from '@shared/types'
 import { formatEntryDate } from '../lib/dates'
-import { crossfade, fadeUp, pop, rest, tick } from '../theme/motion'
-import { card, field, iconButton, kicker, primaryButton, quietButton, secondaryButton } from '../theme/styles'
+import { fadeUp, pop, rest, tick } from '../theme/motion'
+import { card, field, iconButton, kicker, primaryButton, secondaryButton } from '../theme/styles'
+import ConfirmDelete from './ConfirmDelete'
 import InlineCode from './InlineCode'
 
 /**
@@ -348,76 +349,44 @@ export function HistoryRow({ entry, first, onDelete, ...handlers }: RowProps): R
       </Box>
 
       <Flex align="flex-start">
-        <AnimatePresence mode="wait" initial={false}>
-          {confirmingDelete ? (
-            <motion.div
-              key="confirm"
-              variants={crossfade}
-              initial="hidden"
-              animate="shown"
-              exit="exit"
-              style={{ display: 'flex', alignItems: 'center', gap: 4 }}
-            >
-              <Text fontSize="12px" color="app.textMuted" mr="1">
-                Delete?
-              </Text>
-              <Button
-                size="2xs"
-                borderRadius="6px"
-                bg="app.danger"
-                color="app.accentFg"
-                _hover={{ bg: 'app.dangerHover' }}
-                onClick={onDelete}
-              >
-                Yes
-              </Button>
-              <Button size="2xs" {...quietButton} borderRadius="6px" onClick={() => setConfirmingDelete(false)}>
-                No
-              </Button>
-            </motion.div>
-          ) : (
-            <motion.div
-              key="actions"
-              variants={crossfade}
-              initial="hidden"
-              animate="shown"
-              exit="exit"
-              style={{ display: 'flex', alignItems: 'center', gap: 2 }}
-            >
-              <IconButton
-                aria-label={entry.note ? 'Edit note' : 'Add a note'}
-                title="Add a note — the next suggestion for this interest takes it into account"
-                size="xs"
-                {...iconButton}
-                onClick={() => note.setDraft(entry.note)}
-              >
-                <LuPencilLine />
-              </IconButton>
-              <IconButton
-                aria-label={explained ? 'Open explanation' : 'Explain this suggestion'}
-                title={explained ? 'Open explanation' : 'Explain this suggestion (uses AI)'}
-                size="xs"
-                {...iconButton}
-                // Accent once explained, so it reads as "open", not "spend".
-                color={explained ? 'app.accent' : 'app.textFaint'}
-                _hover={{ bg: 'app.surfaceHover', color: 'app.accent' }}
-                onClick={handlers.onExplain}
-              >
-                <LuBookOpen />
-              </IconButton>
-              <IconButton
-                aria-label={`Delete suggestion from ${date}`}
-                title="Delete this suggestion"
-                size="xs"
-                {...iconButton}
-                _hover={{ bg: 'app.surfaceHover', color: 'app.danger' }}
-                onClick={() => setConfirmingDelete(true)}
-              >
-                <LuTrash2 />
-              </IconButton>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <ConfirmDelete
+          size="2xs"
+          confirming={confirmingDelete}
+          onYes={onDelete}
+          onNo={() => setConfirmingDelete(false)}
+        >
+          <IconButton
+            aria-label={entry.note ? 'Edit note' : 'Add a note'}
+            title="Add a note — the next suggestion for this interest takes it into account"
+            size="xs"
+            {...iconButton}
+            onClick={() => note.setDraft(entry.note)}
+          >
+            <LuPencilLine />
+          </IconButton>
+          <IconButton
+            aria-label={explained ? 'Open explanation' : 'Explain this suggestion'}
+            title={explained ? 'Open explanation' : 'Explain this suggestion (uses AI)'}
+            size="xs"
+            {...iconButton}
+            // Accent once explained, so it reads as "open", not "spend".
+            color={explained ? 'app.accent' : 'app.textFaint'}
+            _hover={{ bg: 'app.surfaceHover', color: 'app.accent' }}
+            onClick={handlers.onExplain}
+          >
+            <LuBookOpen />
+          </IconButton>
+          <IconButton
+            aria-label={`Delete suggestion from ${date}`}
+            title="Delete this suggestion"
+            size="xs"
+            {...iconButton}
+            _hover={{ bg: 'app.surfaceHover', color: 'app.danger' }}
+            onClick={() => setConfirmingDelete(true)}
+          >
+            <LuTrash2 />
+          </IconButton>
+        </ConfirmDelete>
       </Flex>
     </Grid>
   )

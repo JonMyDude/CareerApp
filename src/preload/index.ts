@@ -1,93 +1,24 @@
-import { contextBridge, ipcRenderer } from 'electron'
-import { IPC } from '@shared/ipc'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import { cloudMethods, IPC } from '@shared/ipc'
 import type {
   CloudConnection,
   CloudInfo,
-  DailyView,
   ExportResult,
+  FileLink,
   FrameColors,
-  Interest,
-  InterestInput,
-  InterestPatch,
-  QuestionRequest,
-  QuizAnswerMeta,
-  QuizQuestion,
-  QuizStats,
-  ReviewQuestion,
-  SettingsInfo,
-  SettingsPatch,
+  NoteExportKind,
   TestReminderResult,
-  UploadResult,
-  UsageSummary
+  UploadResult
 } from '@shared/types'
 
 /**
  * The only surface the renderer gets. Nothing here exposes ipcRenderer itself,
  * so the UI can call these functions and nothing else.
- *
- * Note there is no way to READ the API key from this side — by design.
  */
 const api = {
   /** The browser and Android install their own `window.api` (renderer/src/installApi.ts). */
   platform: 'desktop' as 'desktop' | 'web' | 'android',
-  interests: {
-    list: (): Promise<Interest[]> => ipcRenderer.invoke(IPC.interestsList),
-    create: (input: InterestInput): Promise<Interest> =>
-      ipcRenderer.invoke(IPC.interestsCreate, input),
-    update: (id: string, patch: InterestPatch): Promise<Interest> =>
-      ipcRenderer.invoke(IPC.interestsUpdate, id, patch),
-    remove: (id: string): Promise<void> => ipcRenderer.invoke(IPC.interestsRemove, id)
-  },
-  daily: {
-    /** Cached state only, never a network call. */
-    get: (): Promise<DailyView> => ipcRenderer.invoke(IPC.dailyGet),
-    /** Generates if today's suggestion isn't cached yet; otherwise returns the cache. */
-    generate: (): Promise<DailyView> => ipcRenderer.invoke(IPC.dailyGenerate),
-    /** Draws a different interest and adds another suggestion for today. */
-    reroll: (): Promise<DailyView> => ipcRenderer.invoke(IPC.dailyReroll),
-    /** Tick a suggestion off, or un-tick it. */
-    setDone: (id: string, done: boolean): Promise<DailyView> =>
-      ipcRenderer.invoke(IPC.dailySetDone, id, done),
-    /** Delete a suggestion from the history. */
-    remove: (id: string): Promise<DailyView> => ipcRenderer.invoke(IPC.dailyRemove, id),
-    /**
-     * The full explanation for one suggestion. Cached after the first call —
-     * pass `force` to regenerate, which spends tokens again.
-     */
-    explain: (id: string, force = false): Promise<DailyView> =>
-      ipcRenderer.invoke(IPC.dailyExplain, id, force),
-    /** The user's one-line reflection on a suggestion; '' clears it. */
-    setNote: (id: string, note: string): Promise<DailyView> =>
-      ipcRenderer.invoke(IPC.dailySetNote, id, note)
-  },
-  questions: {
-    /** Returns only questions that passed every validation rule in the spec. */
-    generate: (request: QuestionRequest): Promise<QuizQuestion[]> =>
-      ipcRenderer.invoke(IPC.questionsGenerate, request),
-    /** Commit a batch to long-term memory once it is actually on screen. */
-    markSeen: (predmet: string, questions: QuizQuestion[]): Promise<void> =>
-      ipcRenderer.invoke(IPC.questionsMarkSeen, predmet, questions),
-    /** Log an answer; a wrong one is kept for review, a right one clears it. */
-    recordAnswer: (meta: QuizAnswerMeta, question: QuizQuestion, chosen: number): Promise<void> =>
-      ipcRenderer.invoke(IPC.questionsRecordAnswer, meta, question, chosen),
-    /** Accuracy per subject, class and topic, from the answer log. Never a network call. */
-    stats: (): Promise<QuizStats> => ipcRenderer.invoke(IPC.questionsStats),
-    /** Past mistakes to ask again. RANDOM (or '') means any subject or class. */
-    mistakes: (filter: { predmet: string; razred: string }, limit: number): Promise<ReviewQuestion[]> =>
-      ipcRenderer.invoke(IPC.questionsMistakes, filter, limit)
-  },
-  usage: {
-    /** Token totals for today, read from disk. Never a network call. */
-    get: (): Promise<UsageSummary> => ipcRenderer.invoke(IPC.usageGet)
-  },
-  settings: {
-    get: (): Promise<SettingsInfo> => ipcRenderer.invoke(IPC.settingsGet),
-    /** Write-only: the key goes in, and nothing ever reads it back out. */
-    setApiKey: (key: string): Promise<void> => ipcRenderer.invoke(IPC.settingsSetApiKey, key),
-    /** Validated in main; rejects with a readable message if a value is refused. */
-    update: (patch: SettingsPatch): Promise<SettingsInfo> =>
-      ipcRenderer.invoke(IPC.settingsUpdate, patch)
-  },
+  ...cloudMethods((channel, ...args) => ipcRenderer.invoke(channel, ...args)),
   /** Desktop only: where the cloud is, and the one-time upload of this computer's old files. */
   cloud: {
     get: (): Promise<CloudInfo> => ipcRenderer.invoke(IPC.cloudGet),
@@ -104,11 +35,32 @@ const api = {
     /** Opens a save dialog and writes the history as Markdown where the user picks. */
     history: (): Promise<ExportResult> => ipcRenderer.invoke(IPC.exportHistory),
     /** Shows the last exported file in Explorer. Takes no path — main remembers it. */
-    reveal: (): Promise<void> => ipcRenderer.invoke(IPC.exportReveal)
+    reveal: (): Promise<void> => ipcRenderer.invoke(IPC.exportReveal),
+    /** A note in a save dialog: `data` is text for md/txt, base64 for docx/file, HTML for pdf. */
+    note: (fileName: string, kind: NoteExportKind, data: string): Promise<ExportResult> =>
+      ipcRenderer.invoke(IPC.notesExport, fileName, kind, data)
+  },
+  /** Desktop only: files on this PC that notes link to, and notes' attachments. */
+  files: {
+    /**
+     * Links for files the user picked or dropped. Only such files carry a path,
+     * so this is how a path becomes one this PC opens without asking.
+     */
+    linksFor: (files: File[]): Promise<FileLink[]> =>
+      ipcRenderer.invoke(IPC.filesRemember, files.map((file) => webUtils.getPathForFile(file)).filter(Boolean)),
+    /** A `file:` link, or an `attachment:` one fetched first. */
+    open: (url: string): Promise<void> => ipcRenderer.invoke(IPC.filesOpen, url),
+    /** Explorer with the file selected. `file:` links only. */
+    reveal: (url: string): Promise<void> => ipcRenderer.invoke(IPC.filesReveal, url),
+    /** An `attachment:` saved where the user picks. */
+    saveCopy: (url: string): Promise<ExportResult> => ipcRenderer.invoke(IPC.filesSaveCopy, url)
   },
   reminder: {
-    /** Shows today's reminder now, as it would look. Never spends tokens. */
-    test: (): Promise<TestReminderResult> => ipcRenderer.invoke(IPC.reminderTest)
+    /**
+     * Shows today's reminder now, as it would look. Never spends tokens. Android
+     * also has the quiz nudge; the desktop has only the daily one.
+     */
+    test: (_kind?: 'daily' | 'quiz'): Promise<TestReminderResult> => ipcRenderer.invoke(IPC.reminderTest)
   },
   /**
    * Events from the main process, each on one fixed channel. Every subscribe
@@ -132,7 +84,11 @@ const api = {
   }
 }
 
-/** `cloud` exists on the desktop and Android; in the browser the page itself is the cloud. */
-export type AppApi = Omit<typeof api, 'cloud'> & { cloud?: typeof api.cloud }
+/**
+ * `cloud` exists on the desktop and Android; in the browser the page itself is
+ * the cloud. `files` is the desktop's alone: a phone or a browser can't open a
+ * file on this PC.
+ */
+export type AppApi = Omit<typeof api, 'cloud' | 'files'> & { cloud?: typeof api.cloud; files?: typeof api.files }
 
 contextBridge.exposeInMainWorld('api', api)

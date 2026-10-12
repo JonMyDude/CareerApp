@@ -1,9 +1,10 @@
 import { create } from 'zustand'
-import { resolveSelection } from '@shared/curriculum'
+import { RANDOM, resolveSelection } from '@shared/curriculum'
+import { QUIZ_SIZE } from '@shared/quizReminders'
 import type { QuestionRequest, QuizAnswerMeta, QuizQuestion, ReviewQuestion } from '@shared/types'
 import { ipcErrorMessage } from './ipcError'
+import { loadQuizSelection } from './quizPrefs'
 import { refreshUsage } from './useUsageStore'
-import { saveQuizSelection, type QuizSelection } from './quizPrefs'
 
 /**
  * Quiz state. Independent of the other two tabs — this feature shares nothing
@@ -40,9 +41,17 @@ export type QuizMode = 'new' | 'review'
 /** How far from the end of the batch to start fetching the next one. */
 const PREFETCH_REMAINING = 2
 
+/** A batch bought ahead, with the round it was drawn for and the selection it belongs to. */
+interface Prefetched {
+  questions: QuizQuestion[]
+  config: QuestionRequest
+  selection: QuestionRequest
+}
+
 interface QuizState {
   mode: QuizMode
-  selection: QuizSelection | null
+  /** What the user picked; may hold RANDOM in either field. */
+  selection: QuestionRequest | null
   config: QuestionRequest | null
   /** In review mode these are ReviewQuestions, each carrying its own subject and class. */
   questions: QuizQuestion[]
@@ -51,17 +60,21 @@ interface QuizState {
   answers: Record<number, number>
   status: Status
   error: string | null
-  prefetched: QuizQuestion[] | null
-  prefetchedConfig: QuestionRequest | null
-  /** The selection a prefetched batch belongs to, so it is only reused if valid. */
-  prefetchedFor: QuizSelection | null
+  prefetched: Prefetched | null
   prefetching: boolean
   /** Set once the user continues to a second round — the signal to prefetch. */
   continuedOnce: boolean
+  /** Counts rounds, so a new one gets clean blackboards (useBoardStore). */
+  round: number
 
-  start: (selection: QuizSelection) => Promise<void>
+  start: (selection: QuestionRequest) => Promise<void>
+  /**
+   * Android's quiz nudge: a 5-question round with the last setup, random where
+   * there is none. Never interrupts a round, and leaves the saved setup alone.
+   */
+  startQuick: () => Promise<void>
   /** A round of past mistakes for this selection (RANDOM = any). Never an AI call. */
-  startReview: (selection: QuizSelection) => Promise<void>
+  startReview: (selection: QuestionRequest) => Promise<void>
   answer: (choice: number) => void
   next: () => void
   reset: () => void
@@ -71,13 +84,12 @@ interface QuizState {
 }
 
 /** A concrete request for this round, drawing fresh values if RANDOM was picked. */
-function resolveRequest(selection: QuizSelection): QuestionRequest {
+function resolveRequest(selection: QuestionRequest): QuestionRequest {
   const { razred, predmet } = resolveSelection(selection.razred, selection.predmet)
   return { razred, predmet, tezavnost: selection.tezavnost, stevilo: selection.stevilo }
 }
 
-function sameSelection(a: QuizSelection | null, b: QuizSelection | null): boolean {
-  if (!a || !b) return false
+function sameSelection(a: QuestionRequest, b: QuestionRequest): boolean {
   return (
     a.razred === b.razred &&
     a.predmet === b.predmet &&
@@ -99,210 +111,181 @@ function recordAnswer(meta: QuizAnswerMeta | null, question: QuizQuestion, choic
 }
 
 /** Commit the batch that is now on screen; unshown batches stay uncommitted. */
-function markSeen(config: QuestionRequest | null, questions: QuizQuestion[]): void {
-  if (!config || questions.length === 0) return
+function markSeen(config: QuestionRequest, questions: QuizQuestion[]): void {
+  if (questions.length === 0) return
   void window.api.questions.markSeen(config.predmet, questions).catch(() => {
     // Bookkeeping only — a failure here must not interrupt the quiz.
   })
 }
 
-export const useQuizStore = create<QuizState>((set, get) => ({
-  mode: 'new',
-  selection: null,
-  config: null,
-  questions: [],
-  index: 0,
-  answers: {},
-  status: 'setup',
-  error: null,
-  prefetched: null,
-  prefetchedConfig: null,
-  prefetchedFor: null,
-  prefetching: false,
-  continuedOnce: false,
-
-  start: async (selection) => {
-    saveQuizSelection(selection)
-    const { prefetched, prefetchedConfig, prefetchedFor } = get()
-
-    // Already bought a batch for these exact settings? Use it rather than
-    // paying for another and letting this one rot.
-    if (prefetched && prefetched.length > 0 && sameSelection(prefetchedFor, selection)) {
-      const config = prefetchedConfig ?? resolveRequest(selection)
-      set({
-        mode: 'new',
-        selection,
-        config,
-        questions: prefetched,
-        prefetched: null,
-        prefetchedConfig: null,
-        prefetchedFor: null,
-        index: 0,
-        answers: {},
-        error: null,
-        status: 'playing'
-      })
-      markSeen(config, prefetched)
-      return
-    }
-
-    const config = resolveRequest(selection)
+export const useQuizStore = create<QuizState>((set, get) => {
+  /**
+   * A round of new questions. Already bought a batch for these exact settings?
+   * It is used rather than paying for another and letting it rot.
+   */
+  async function play(selection: QuestionRequest, extra: Partial<QuizState>): Promise<void> {
+    const { prefetched } = get()
+    const ready = prefetched && prefetched.questions.length > 0 && sameSelection(prefetched.selection, selection)
+    const config = ready ? prefetched.config : resolveRequest(selection)
     set({
+      ...extra,
+      round: get().round + 1,
       mode: 'new',
       selection,
       config,
-      status: 'loading',
-      error: null,
-      questions: [],
+      questions: ready ? prefetched.questions : [],
+      prefetched: null,
       index: 0,
       answers: {},
-      prefetched: null,
-      prefetchedConfig: null,
-      prefetchedFor: null
+      error: null,
+      status: ready ? 'playing' : 'loading'
     })
+    if (ready) return markSeen(config, prefetched.questions)
+
     try {
       const questions = await window.api.questions.generate(config)
       set({ questions, status: 'playing' })
-      markSeen(config, questions)
-      refreshUsage()
-    } catch (error) {
-      set({ status: 'error', error: ipcErrorMessage(error) })
-    }
-  },
-
-  answer: (choice) => {
-    const { mode, config, index, answers, questions, selection, prefetched, prefetching, continuedOnce } =
-      get()
-    if (answers[index] !== undefined) return
-    set({ answers: { ...answers, [index]: choice } })
-
-    const question = questions[index]
-    // A review question carries its own subject and class; a new one has the round's.
-    if (question) recordAnswer(mode === 'review' ? (question as ReviewQuestion) : config, question, choice)
-
-    // Reviews are local — there is nothing to fetch ahead.
-    if (mode === 'review') return
-
-    // Only fetch ahead once the user has shown they play more than one round.
-    // Before that the fetch is a coin flip on ~1540 tokens.
-    if (!continuedOnce || !selection || prefetched || prefetching) return
-
-    const remaining = questions.length - (index + 1)
-    if (remaining > PREFETCH_REMAINING) return
-
-    const nextConfig = resolveRequest(selection)
-    set({ prefetching: true })
-    void window.api.questions
-      .generate(nextConfig)
-      .then((batch) => {
-        set({
-          prefetched: batch,
-          prefetchedConfig: nextConfig,
-          prefetchedFor: selection,
-          prefetching: false
-        })
-        refreshUsage()
-      })
-      // A failed prefetch is not the user's problem — the next round is simply
-      // fetched on demand instead.
-      .catch(() => set({ prefetched: null, prefetchedConfig: null, prefetching: false }))
-  },
-
-  next: () => {
-    const { index, questions } = get()
-    if (index + 1 < questions.length) {
-      set({ index: index + 1 })
-      return
-    }
-    set({ status: 'finished' })
-  },
-
-  startReview: async (selection) => {
-    saveQuizSelection(selection)
-    set({ mode: 'review', selection, status: 'loading', error: null, questions: [], index: 0, answers: {} })
-    try {
-      const questions = await window.api.questions.mistakes(
-        { predmet: selection.predmet, razred: selection.razred },
-        selection.stevilo
-      )
-      // Cleared from another round in the meantime: back to setup, nothing to ask.
-      if (questions.length === 0) {
-        set({ status: 'setup', mode: 'new' })
-        return
-      }
-      set({ questions, status: 'playing' })
-    } catch (error) {
-      set({ status: 'error', error: ipcErrorMessage(error) })
-    }
-  },
-
-  reset: () =>
-    set({ mode: 'new', status: 'setup', questions: [], index: 0, answers: {}, error: null }),
-
-  /**
-   * Stop part-way through and score what was actually answered.
-   *
-   * Answers are given in order, so the answered questions are always a prefix —
-   * trimming to that length keeps the answer indices aligned and makes the
-   * summary read "2 od 3" rather than "2 od 10". Any prefetched batch is left
-   * alone: it is already paid for and can still be used.
-   */
-  endRound: () => {
-    const { questions, answers } = get()
-    const answered = questions.filter((_, position) => answers[position] !== undefined).length
-
-    // Nothing answered yet, so there is no score worth showing.
-    if (answered === 0) {
-      set({ status: 'setup', questions: [], index: 0, answers: {}, error: null })
-      return
-    }
-
-    set({ questions: questions.slice(0, answered), status: 'finished' })
-  },
-
-  retry: async () => {
-    const { selection, mode } = get()
-    if (!selection) return
-    // A failed review retries the review — it must not quietly turn into an AI round.
-    if (mode === 'review') await get().startReview(selection)
-    else await get().start(selection)
-  },
-
-  /**
-   * Play another round. Instant when a batch was prefetched; otherwise fetched
-   * now — which is the case for the first "next round", by design.
-   */
-  continueRound: async () => {
-    const { selection, prefetched, prefetchedConfig, prefetchedFor } = get()
-    if (!selection) return
-
-    if (prefetched && prefetched.length > 0 && sameSelection(prefetchedFor, selection)) {
-      const config = prefetchedConfig ?? get().config
-      set({
-        mode: 'new',
-        questions: prefetched,
-        config,
-        prefetched: null,
-        prefetchedConfig: null,
-        prefetchedFor: null,
-        index: 0,
-        answers: {},
-        status: 'playing',
-        continuedOnce: true
-      })
-      markSeen(config, prefetched)
-      return
-    }
-
-    const config = resolveRequest(selection)
-    set({ mode: 'new', status: 'loading', error: null, config, continuedOnce: true })
-    try {
-      const questions = await window.api.questions.generate(config)
-      set({ questions, index: 0, answers: {}, status: 'playing' })
       markSeen(config, questions)
       refreshUsage()
     } catch (error) {
       set({ status: 'error', error: ipcErrorMessage(error) })
     }
   }
-}))
+
+  return {
+    mode: 'new',
+    selection: null,
+    config: null,
+    questions: [],
+    index: 0,
+    answers: {},
+    status: 'setup',
+    error: null,
+    prefetched: null,
+    prefetching: false,
+    continuedOnce: false,
+    round: 0,
+
+    start: (selection) => play(selection, {}),
+
+    startQuick: async () => {
+      const { status } = get()
+      if (status === 'loading' || status === 'playing') return
+      const saved = loadQuizSelection()
+      // '' is "not picked yet", which resolveSelection can't draw from.
+      await play(
+        { ...saved, razred: saved.razred || RANDOM, predmet: saved.predmet || RANDOM, stevilo: QUIZ_SIZE },
+        {}
+      )
+    },
+
+    answer: (choice) => {
+      const { mode, config, index, answers, questions, selection, prefetched, prefetching, continuedOnce } =
+        get()
+      if (answers[index] !== undefined) return
+      set({ answers: { ...answers, [index]: choice } })
+
+      const question = questions[index]
+      // A review question carries its own subject and class; a new one has the round's.
+      if (question) recordAnswer(mode === 'review' ? (question as ReviewQuestion) : config, question, choice)
+
+      // Reviews are local — there is nothing to fetch ahead.
+      if (mode === 'review') return
+
+      // Only fetch ahead once the user has shown they play more than one round.
+      // Before that the fetch is a coin flip on ~1540 tokens.
+      if (!continuedOnce || !selection || prefetched || prefetching) return
+
+      const remaining = questions.length - (index + 1)
+      if (remaining > PREFETCH_REMAINING) return
+
+      const nextConfig = resolveRequest(selection)
+      set({ prefetching: true })
+      void window.api.questions
+        .generate(nextConfig)
+        .then((batch) => {
+          set({ prefetched: { questions: batch, config: nextConfig, selection }, prefetching: false })
+          refreshUsage()
+        })
+        // A failed prefetch is not the user's problem — the next round is simply
+        // fetched on demand instead.
+        .catch(() => set({ prefetched: null, prefetching: false }))
+    },
+
+    next: () => {
+      const { index, questions } = get()
+      if (index + 1 < questions.length) {
+        set({ index: index + 1 })
+        return
+      }
+      set({ status: 'finished' })
+    },
+
+    startReview: async (selection) => {
+      set({
+        mode: 'review',
+        round: get().round + 1,
+        selection,
+        status: 'loading',
+        error: null,
+        questions: [],
+        index: 0,
+        answers: {}
+      })
+      try {
+        const questions = await window.api.questions.mistakes(
+          { predmet: selection.predmet, razred: selection.razred },
+          selection.stevilo
+        )
+        // Cleared from another round in the meantime: back to setup, nothing to ask.
+        if (questions.length === 0) {
+          set({ status: 'setup', mode: 'new' })
+          return
+        }
+        set({ questions, status: 'playing' })
+      } catch (error) {
+        set({ status: 'error', error: ipcErrorMessage(error) })
+      }
+    },
+
+    reset: () => set({ mode: 'new', status: 'setup', questions: [], index: 0, answers: {}, error: null }),
+
+    /**
+     * Stop part-way through and score what was actually answered.
+     *
+     * Answers are given in order, so the answered questions are always a prefix —
+     * trimming to that length keeps the answer indices aligned and makes the
+     * summary read "2 od 3" rather than "2 od 10". Any prefetched batch is left
+     * alone: it is already paid for and can still be used.
+     */
+    endRound: () => {
+      const { questions, answers } = get()
+      const answered = questions.filter((_, position) => answers[position] !== undefined).length
+
+      // Nothing answered yet, so there is no score worth showing.
+      if (answered === 0) {
+        set({ status: 'setup', questions: [], index: 0, answers: {}, error: null })
+        return
+      }
+
+      set({ questions: questions.slice(0, answered), status: 'finished' })
+    },
+
+    retry: async () => {
+      const { selection, mode } = get()
+      if (!selection) return
+      // A failed review retries the review — it must not quietly turn into an AI round.
+      if (mode === 'review') await get().startReview(selection)
+      else await get().start(selection)
+    },
+
+    /**
+     * Play another round. Instant when a batch was prefetched; otherwise fetched
+     * now — which is the case for the first "next round", by design.
+     */
+    continueRound: async () => {
+      const { selection } = get()
+      if (selection) await play(selection, { continuedOnce: true })
+    }
+  }
+})

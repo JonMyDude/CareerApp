@@ -4,6 +4,7 @@ import { LuArrowRight, LuCheck, LuX } from 'react-icons/lu'
 import type { QuizQuestion } from '@shared/types'
 import { fadeUp, pop, rest, shake } from '../theme/motion'
 import { primaryButton } from '../theme/styles'
+import RichText from './RichText'
 
 interface Props {
   question: QuizQuestion
@@ -76,7 +77,7 @@ export default function QuizQuestionCard({ question, chosen, onChoose, onNext, i
         color="app.text"
         textWrap="pretty"
       >
-        {question.vprasanje}
+        <RichText text={question.vprasanje} />
       </Heading>
 
       <Stack gap="2">
@@ -129,7 +130,7 @@ export default function QuizQuestionCard({ question, chosen, onChoose, onNext, i
                   {answered && index === question.pravilen ? <LuCheck /> : answered && index === chosen ? <LuX /> : LETTERS[index]}
                 </Flex>
                 <Text fontSize="15px" fontWeight="600">
-                  {answer}
+                  <RichText text={answer} />
                 </Text>
               </Flex>
             </motion.div>
@@ -152,27 +153,56 @@ export default function QuizQuestionCard({ question, chosen, onChoose, onNext, i
               {correct ? 'Pravilno' : 'Napačno'}
             </Text>
             <Text fontSize="14.5px" lineHeight="1.65" color="app.text">
-              {question.razlaga}
+              <RichText text={question.razlaga} />
             </Text>
           </Box>
-          <Flex align="center" justify="space-between" gap="3" mt="5">
-            <Text fontSize="12px" color="app.textFaint">
-              Enter ali → za naprej
-            </Text>
-            <Button
-              onClick={onNext}
-              h="44px"
-              minW="160px"
-              px="4"
-              justifyContent="space-between"
-              fontSize="15px"
-              {...primaryButton}
-              borderRadius="10px"
-            >
-              {isLast ? 'Zaključi' : 'Naprej'} <LuArrowRight />
-            </Button>
-          </Flex>
         </motion.div>
+      )}
+
+      {/* Pinned to the bottom of the screen — above the phone's tab bar — while
+          the question is on it, so a long explanation or the cards below never
+          push it out of reach. A direct child of the question, so it sticks
+          for as long as the question is in view. */}
+      {answered && (
+        <Box
+          position="sticky"
+          bottom={{ base: 'calc(92px + env(safe-area-inset-bottom))', md: '4' }}
+          zIndex="5"
+          mt="5"
+          data-quiz-next
+        >
+          <motion.div variants={fadeUp} initial="hidden" animate="shown">
+            <Flex
+              align="center"
+              justify="space-between"
+              gap="3"
+              p="2"
+              pl={{ base: '2', md: '4' }}
+              bg="app.surface"
+              borderWidth="1px"
+              borderColor="app.border"
+              borderRadius="14px"
+              boxShadow="app"
+            >
+              <Text fontSize="12px" color="app.textFaint" display={{ base: 'none', md: 'block' }}>
+                Enter ali → za naprej
+              </Text>
+              <Button
+                onClick={onNext}
+                h="44px"
+                minW="160px"
+                flex={{ base: '1', md: 'none' }}
+                px="4"
+                justifyContent="space-between"
+                fontSize="15px"
+                {...primaryButton}
+                borderRadius="10px"
+              >
+                {isLast ? 'Zaključi' : 'Naprej'} <LuArrowRight />
+              </Button>
+            </Flex>
+          </motion.div>
+        </Box>
       )}
     </Box>
   )

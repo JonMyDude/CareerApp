@@ -1,7 +1,8 @@
 import { join } from 'node:path'
 import { app, type BrowserWindow } from 'electron'
+import { createQueue } from '@shared/queue'
 import type { FrameColors } from '@shared/types'
-import { createQueue, readJson, writeJsonAtomic } from './jsonFile'
+import { readJson, writeJsonAtomic } from './jsonFile'
 
 /**
  * The window frame follows the app theme.
@@ -22,7 +23,7 @@ export const TITLE_BAR_HEIGHT = 34
  * the light --app-bg and --app-text-muted in theme.css; the renderer's values
  * replace these on the first paint.
  */
-const FIRST_RUN: FrameColors = { background: '#f5f6f8', symbols: '#656e7a', appBg: '#f5f6f8' }
+const FIRST_RUN: FrameColors = { background: '#f5f6f8', symbols: '#656e7a' }
 
 const HEX = /^#[0-9a-f]{6}$/i
 const queue = createQueue()
@@ -32,17 +33,13 @@ function filePath(): string {
   return join(app.getPath('userData'), 'window-theme.json')
 }
 
-/** Three #rrggbb colours, or null — anything else is refused rather than passed to the OS. */
+/** Two #rrggbb colours, or null — anything else is refused rather than passed to the OS. */
 function validColors(raw: unknown): FrameColors | null {
   if (typeof raw !== 'object' || raw === null) return null
   const record = raw as Record<string, unknown>
   const pick = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
-  const colors = {
-    background: pick(record.background),
-    symbols: pick(record.symbols),
-    appBg: pick(record.appBg)
-  }
-  return Object.values(colors).every((value) => HEX.test(value)) ? colors : null
+  const colors = { background: pick(record.background), symbols: pick(record.symbols) }
+  return HEX.test(colors.background) && HEX.test(colors.symbols) ? colors : null
 }
 
 /** The colours to open the window with: the last reported set, or the first-run fallback. */
@@ -62,14 +59,10 @@ export async function applyWindowTheme(window: BrowserWindow, raw: unknown): Pro
     symbolColor: colors.symbols,
     height: TITLE_BAR_HEIGHT
   })
-  window.setBackgroundColor(colors.appBg)
+  window.setBackgroundColor(colors.background)
 
   // Sent on every launch; only a real change is worth a write.
-  const unchanged =
-    colors.background === current.background &&
-    colors.symbols === current.symbols &&
-    colors.appBg === current.appBg
-  if (unchanged) return
+  if (colors.background === current.background && colors.symbols === current.symbols) return
   current = colors
   await queue(() => writeJsonAtomic(filePath(), colors))
 }

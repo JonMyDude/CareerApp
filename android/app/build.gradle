@@ -1,8 +1,12 @@
 apply plugin: 'com.android.application'
 
-// Release signing key: kept outside the repo, in %APPDATA%career-app-android\n// (release.jks + keystore.properties). Without it, only debug builds work.
+// Release signing key: kept outside the repo, in %APPDATA%\career-app-android
+// (release.jks + keystore.properties). Without it, only debug builds work.
 def keystoreProps = new Properties()
-def keystoreFile = new File(System.getenv('APPDATA') ?: '', 'career-app-android/keystore.properties')
+// A Gradle daemon started from somewhere without APPDATA (an IDE, another shell)
+// would otherwise miss the key and fail with a bare "missing storeFile".
+def appData = System.getenv('APPDATA') ?: new File(System.getProperty('user.home'), 'AppData/Roaming').path
+def keystoreFile = new File(appData, 'career-app-android/keystore.properties')
 if (keystoreFile.exists()) keystoreFile.withInputStream { keystoreProps.load(it) }
 
 android {
