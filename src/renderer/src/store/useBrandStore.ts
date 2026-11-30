@@ -9,26 +9,28 @@ import { createRoundStore, type RoundAnswer, type RoundSetup } from './roundStor
 export interface BrandSetup extends RoundSetup {
   category: BrandCategory
   question: BrandQuestion
+  /** "Samo znane": only the species on the category's known list (Ptice, Rože). */
+  essential: boolean
 }
 
 export type BrandAnswer = RoundAnswer<BrandTarget>
 
 export const useBrandStore = createRoundStore<BrandSetup, BrandTarget>({
   setupKey: 'career-app:brand-setup',
-  defaults: { category: 'cars', question: 'logo', count: 10, mode: 'random' },
+  defaults: { category: 'cars', question: 'logo', count: 10, mode: 'random', essential: false },
   api: () => window.api.brand
 })
 
 /** Ptice and Rože: Brand's photo questions on a category of their own, with their own progress. */
 export const useBirdStore = createRoundStore<BrandSetup, BrandTarget>({
   setupKey: 'career-app:bird-setup',
-  defaults: { category: 'birds', question: 'car', count: 10, mode: 'random' },
+  defaults: { category: 'birds', question: 'car', count: 10, mode: 'random', essential: false },
   api: () => window.api.bird
 })
 
 export const useFlowerStore = createRoundStore<BrandSetup, BrandTarget>({
   setupKey: 'career-app:flower-setup',
-  defaults: { category: 'flowers', question: 'car', count: 10, mode: 'random' },
+  defaults: { category: 'flowers', question: 'car', count: 10, mode: 'random', essential: false },
   api: () => window.api.flower
 })
 

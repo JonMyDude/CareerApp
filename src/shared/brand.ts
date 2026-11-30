@@ -11,6 +11,30 @@ export const BRAND_CATEGORIES = ['cars', 'birds', 'flowers'] as const
 export type BrandCategory = (typeof BRAND_CATEGORIES)[number]
 export const BRAND_CATEGORY_LABELS: Record<BrandCategory, string> = { cars: 'Avtomobili', birds: 'Ptice', flowers: 'Rože' }
 
+/**
+ * "Samo znane": the species anyone should know, wherever they're from — by id
+ * in <category>.json. A category without a list has no such switch.
+ */
+export const BRAND_ESSENTIAL: Partial<Record<BrandCategory, string[]>> = {
+  birds: [
+    'turdus-merula', 'parus-major', 'cyanistes-caeruleus', 'erithacus-rubecula', 'passer-domesticus', 'pica-pica',
+    'corvus-cornix', 'sturnus-vulgaris', 'hirundo-rustica', 'dendrocopos-major', 'ardea-cinerea', 'ciconia-ciconia',
+    'anas-platyrhynchos', 'cygnus-olor', 'cuculus-canorus', 'strix-aluco', 'alcedo-atthis', 'larus-michahellis'
+  ],
+  flowers: [
+    'galanthus-nivalis', 'crocus-vernus', 'primula-vulgaris', 'taraxacum-officinale', 'bellis-perennis',
+    'leucanthemum-vulgare', 'papaver-rhoeas', 'centaurea-cyanus', 'convallaria-majalis', 'viola-odorata',
+    'trifolium-pratense', 'leontopodium-alpinum', 'helianthus-annuus', 'matricaria-chamomilla',
+    'lavandula-angustifolia', 'rosa-canina', 'calendula-officinalis'
+  ]
+}
+
+/** The category's data, cut to its known species when `essential` is on (and it has a list). */
+export function essentialOnly(data: BrandData, category: BrandCategory, essential: boolean): BrandData {
+  const ids = BRAND_ESSENTIAL[category]
+  return essential && ids ? { brands: data.brands.filter((brand) => ids.includes(brand.id)) } : data
+}
+
 /** "logo": a logo; "car": a photo of the product. */
 export type BrandQuestion = 'logo' | 'car'
 export const BRAND_QUESTION_LABELS: Record<BrandQuestion, string> = { logo: 'Logo', car: 'Avto' }

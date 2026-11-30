@@ -3,8 +3,10 @@ import { Box, Button, chakra, Flex, Grid, Spinner, Stack, Text } from '@chakra-u
 import { LuArrowRight, LuCircleHelp, LuHistory, LuPlay, LuRefreshCw, LuRotateCcw, LuX } from 'react-icons/lu'
 import {
   BRAND_CATEGORY_LABELS,
+  BRAND_ESSENTIAL,
   BRAND_QUESTION_LABELS,
   brandTargets,
+  essentialOnly,
   type BrandCategory,
   type BrandCredit,
   type BrandData,
@@ -13,6 +15,7 @@ import {
 import { GEO_COUNTS, pickTargets, type GeoMode } from '@shared/geo'
 import ErrorBanner from '../components/ErrorBanner'
 import ForgetProgress from '../components/ForgetProgress'
+import ToggleSwitch from '../components/ToggleSwitch'
 import Page from '../components/Page'
 import QuizProgress from '../components/QuizProgress'
 import SegmentedControl from '../components/SegmentedControl'
@@ -163,7 +166,11 @@ function ImageQuiz({
       .catch((failure) => setLoadError((failure as Error).message))
   }, [active, category, data])
 
-  const pool = useMemo(() => (data ? brandTargets(data.data, setup.question) : []), [data, setup.question])
+  const essential = Boolean(setup.essential && BRAND_ESSENTIAL[category])
+  const pool = useMemo(
+    () => (data ? brandTargets(essentialOnly(data.data, category, essential), setup.question) : []),
+    [data, category, essential, setup.question]
+  )
   const target = targets[index]
   const answer = answers[index]
   const playing = status === 'playing'
@@ -257,6 +264,23 @@ function ImageQuiz({
                 />
               </Labelled>
             </Flex>
+            {BRAND_ESSENTIAL[setup.category] && (
+              <Flex align="center" justify="space-between" gap="4">
+                <Box>
+                  <Text fontSize="14px" fontWeight="600" color="app.text">
+                    Samo znane
+                  </Text>
+                  <Text fontSize="12px" color="app.textFaint">
+                    Le tiste, ki bi jih moral poznati vsak ({BRAND_ESSENTIAL[setup.category]!.length}).
+                  </Text>
+                </Box>
+                <ToggleSwitch
+                  label="Samo znane"
+                  checked={setup.essential}
+                  onChange={(value) => store.setSetup({ essential: value })}
+                />
+              </Flex>
+            )}
             <Flex align="center" justify="space-between" gap="3" wrap="wrap">
               <Text fontSize="12.5px" color="app.textFaint" data-brand-known>
                 {data ? `${known} od ${pool.length} znaš · ${missed} zgrešenih` : 'Nalagam…'}

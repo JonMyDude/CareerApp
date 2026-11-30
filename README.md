@@ -1193,6 +1193,13 @@ Each tab has its own round store (`useBirdStore`, `useFlowerStore` in
 `flower-history`), so forgetting one doesn't touch the others. All four quiz
 tabs' documents are one factory in the cloud, `core/history.ts`.
 
+**Samo znane** (a switch in the setup) cuts a round to the species anyone
+should know, Slovenian or not: 18 birds (kos, taščica, vrabec, sraka, lastovka,
+štorklja, labod, sova, vodomec…) and 17 flowers (zvonček, regrat, marjetica,
+mak, sončnica, planika, sivka…). The three wrong options come from the same
+short list. The lists are `BRAND_ESSENTIAL` in `shared/brand.ts`, by id;
+progress is shared with the full set, as the question ids are the same.
+
 The images are Brand categories `birds` and `flowers`. The lists,
 `scripts/brand/birds.json` and `flowers.json`, were made from Wikidata: each
 species' main image (P18) by its Latin name, and its Slovene label where that
