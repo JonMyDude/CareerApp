@@ -107,5 +107,7 @@ export const webApi: AppApi = {
   },
   // No notifications in the browser; the Settings page hides the reminder.
   reminder: { test: async () => ({ shown: false }) },
+  // The focus timer shows its end on the page itself.
+  alarm: async () => {},
   on: { dailyChanged: () => () => {}, navigate: () => () => {} }
 }

@@ -23,8 +23,8 @@ export default function App(): React.JSX.Element {
   // The Notes tab's expanded view, and a note open on a phone: no rail, no tab bar.
   const focus = useNavStore((state) => state.focus)
   // Notes is a workspace, not a page: edge to edge, scrolling inside itself.
-  const fullBleed = selected === 'notes'
-  // Ctrl+1…6 for the tabs in rail order, Ctrl+, for Settings.
+  const fullBleed = selected === 'notes' || selected === 'geo'
+  // Ctrl+1…7 for the tabs in rail order, Ctrl+, for Settings.
   useGlobalHotkeys(TABS)
 
   // One load at startup; every tab reads the same store afterwards.
@@ -117,6 +117,10 @@ export default function App(): React.JSX.Element {
           minH="0"
           overflowY={fullBleed ? 'hidden' : 'auto'}
           overflowX="hidden"
+          // The containing block for anything absolute inside, such as each
+          // dropdown's hidden native <select>: without it they're placed on the
+          // page, and one low in a scrolled tab made the whole window scroll.
+          position="relative"
           // The pull is ours; the WebView's own overscroll glow would fight it.
           overscrollBehaviorY="contain"
         >
@@ -134,7 +138,7 @@ export default function App(): React.JSX.Element {
             }
           >
             {PANELS.map(({ id, Component }) => (
-              <Tabs.Content key={id} value={id} p="0" h={id === 'notes' ? 'full' : undefined}>
+              <Tabs.Content key={id} value={id} p="0" h={id === 'notes' || id === 'geo' ? 'full' : undefined}>
                 {/* Panels stay mounted — the Daily tab loads on mount, so
                     unmounting would re-trigger generation. Inactive panels are
                     display:none, so only the entrance of the new one is seen. */}
@@ -142,7 +146,7 @@ export default function App(): React.JSX.Element {
                   initial={false}
                   animate={selected === id ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }}
                   transition={springSnappy}
-                  style={id === 'notes' ? { height: '100%' } : undefined}
+                  style={id === 'notes' || id === 'geo' ? { height: '100%' } : undefined}
                 >
                   <Component />
                 </motion.div>

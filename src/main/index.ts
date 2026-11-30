@@ -24,6 +24,9 @@ function createWindow(theme: FrameColors): void {
     // the app's theme colours. The in-app header is the drag handle.
     // See windowTheme.ts.
     titleBarStyle: 'hidden',
+    // Without it, Windows draws a 1px outline round the window (and its shadow);
+    // the edges still resize.
+    thickFrame: false,
     titleBarOverlay: {
       color: theme.background,
       symbolColor: theme.symbols,

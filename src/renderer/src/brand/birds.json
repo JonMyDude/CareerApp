@@ -1,0 +1,434 @@
+{
+ "brands": [
+  {
+   "id": "turdus-merula",
+   "name": "kos",
+   "photos": [
+    {
+     "src": "turdus-merula-1.webp",
+     "model": "Turdus merula"
+    }
+   ]
+  },
+  {
+   "id": "parus-major",
+   "name": "velika sinica",
+   "photos": [
+    {
+     "src": "parus-major-1.webp",
+     "model": "Parus major"
+    }
+   ]
+  },
+  {
+   "id": "cyanistes-caeruleus",
+   "name": "plavček",
+   "photos": [
+    {
+     "src": "cyanistes-caeruleus-1.webp",
+     "model": "Cyanistes caeruleus"
+    }
+   ]
+  },
+  {
+   "id": "erithacus-rubecula",
+   "name": "taščica",
+   "photos": [
+    {
+     "src": "erithacus-rubecula-1.webp",
+     "model": "Erithacus rubecula"
+    }
+   ]
+  },
+  {
+   "id": "passer-domesticus",
+   "name": "domači vrabec",
+   "photos": [
+    {
+     "src": "passer-domesticus-1.webp",
+     "model": "Passer domesticus"
+    }
+   ]
+  },
+  {
+   "id": "passer-montanus",
+   "name": "poljski vrabec",
+   "photos": [
+    {
+     "src": "passer-montanus-1.webp",
+     "model": "Passer montanus"
+    }
+   ]
+  },
+  {
+   "id": "fringilla-coelebs",
+   "name": "ščinkavec",
+   "photos": [
+    {
+     "src": "fringilla-coelebs-1.webp",
+     "model": "Fringilla coelebs"
+    }
+   ]
+  },
+  {
+   "id": "pica-pica",
+   "name": "sraka",
+   "photos": [
+    {
+     "src": "pica-pica-1.webp",
+     "model": "Pica pica"
+    }
+   ]
+  },
+  {
+   "id": "corvus-cornix",
+   "name": "siva vrana",
+   "photos": [
+    {
+     "src": "corvus-cornix-1.webp",
+     "model": "Corvus cornix"
+    }
+   ]
+  },
+  {
+   "id": "garrulus-glandarius",
+   "name": "šoja",
+   "photos": [
+    {
+     "src": "garrulus-glandarius-1.webp",
+     "model": "Garrulus glandarius"
+    }
+   ]
+  },
+  {
+   "id": "sturnus-vulgaris",
+   "name": "škorec",
+   "photos": [
+    {
+     "src": "sturnus-vulgaris-1.webp",
+     "model": "Sturnus vulgaris"
+    }
+   ]
+  },
+  {
+   "id": "hirundo-rustica",
+   "name": "kmečka lastovka",
+   "photos": [
+    {
+     "src": "hirundo-rustica-1.webp",
+     "model": "Hirundo rustica"
+    }
+   ]
+  },
+  {
+   "id": "delichon-urbicum",
+   "name": "mestna lastovka",
+   "photos": [
+    {
+     "src": "delichon-urbicum-1.webp",
+     "model": "Delichon urbicum"
+    }
+   ]
+  },
+  {
+   "id": "apus-apus",
+   "name": "črni hudournik",
+   "photos": [
+    {
+     "src": "apus-apus-1.webp",
+     "model": "Apus apus"
+    }
+   ]
+  },
+  {
+   "id": "columba-palumbus",
+   "name": "grivar",
+   "photos": [
+    {
+     "src": "columba-palumbus-1.webp",
+     "model": "Columba palumbus"
+    }
+   ]
+  },
+  {
+   "id": "dendrocopos-major",
+   "name": "veliki detel",
+   "photos": [
+    {
+     "src": "dendrocopos-major-1.webp",
+     "model": "Dendrocopos major"
+    }
+   ]
+  },
+  {
+   "id": "picus-viridis",
+   "name": "zelena žolna",
+   "photos": [
+    {
+     "src": "picus-viridis-1.webp",
+     "model": "Picus viridis"
+    }
+   ]
+  },
+  {
+   "id": "buteo-buteo",
+   "name": "kanja",
+   "photos": [
+    {
+     "src": "buteo-buteo-1.webp",
+     "model": "Buteo buteo"
+    }
+   ]
+  },
+  {
+   "id": "falco-tinnunculus",
+   "name": "postovka",
+   "photos": [
+    {
+     "src": "falco-tinnunculus-1.webp",
+     "model": "Falco tinnunculus"
+    }
+   ]
+  },
+  {
+   "id": "accipiter-nisus",
+   "name": "skobec",
+   "photos": [
+    {
+     "src": "accipiter-nisus-1.webp",
+     "model": "Accipiter nisus"
+    }
+   ]
+  },
+  {
+   "id": "ardea-cinerea",
+   "name": "siva čaplja",
+   "photos": [
+    {
+     "src": "ardea-cinerea-1.webp",
+     "model": "Ardea cinerea"
+    }
+   ]
+  },
+  {
+   "id": "ciconia-ciconia",
+   "name": "bela štorklja",
+   "photos": [
+    {
+     "src": "ciconia-ciconia-1.webp",
+     "model": "Ciconia ciconia"
+    }
+   ]
+  },
+  {
+   "id": "anas-platyrhynchos",
+   "name": "mlakarica",
+   "photos": [
+    {
+     "src": "anas-platyrhynchos-1.webp",
+     "model": "Anas platyrhynchos"
+    }
+   ]
+  },
+  {
+   "id": "cygnus-olor",
+   "name": "labod grbec",
+   "photos": [
+    {
+     "src": "cygnus-olor-1.webp",
+     "model": "Cygnus olor"
+    }
+   ]
+  },
+  {
+   "id": "larus-michahellis",
+   "name": "rumenonogi galeb",
+   "photos": [
+    {
+     "src": "larus-michahellis-1.webp",
+     "model": "Larus michahellis"
+    }
+   ]
+  },
+  {
+   "id": "phalacrocorax-carbo",
+   "name": "kormoran",
+   "photos": [
+    {
+     "src": "phalacrocorax-carbo-1.webp",
+     "model": "Phalacrocorax carbo"
+    }
+   ]
+  },
+  {
+   "id": "carduelis-carduelis",
+   "name": "lišček",
+   "photos": [
+    {
+     "src": "carduelis-carduelis-1.webp",
+     "model": "Carduelis carduelis"
+    }
+   ]
+  },
+  {
+   "id": "chloris-chloris",
+   "name": "zelenec",
+   "photos": [
+    {
+     "src": "chloris-chloris-1.webp",
+     "model": "Chloris chloris"
+    }
+   ]
+  },
+  {
+   "id": "pyrrhula-pyrrhula",
+   "name": "kalin",
+   "photos": [
+    {
+     "src": "pyrrhula-pyrrhula-1.webp",
+     "model": "Pyrrhula pyrrhula"
+    }
+   ]
+  },
+  {
+   "id": "sitta-europaea",
+   "name": "brglez",
+   "photos": [
+    {
+     "src": "sitta-europaea-1.webp",
+     "model": "Sitta europaea"
+    }
+   ]
+  },
+  {
+   "id": "troglodytes-troglodytes",
+   "name": "stržek",
+   "photos": [
+    {
+     "src": "troglodytes-troglodytes-1.webp",
+     "model": "Troglodytes troglodytes"
+    }
+   ]
+  },
+  {
+   "id": "motacilla-alba",
+   "name": "bela pastirica",
+   "photos": [
+    {
+     "src": "motacilla-alba-1.webp",
+     "model": "Motacilla alba"
+    }
+   ]
+  },
+  {
+   "id": "phoenicurus-ochruros",
+   "name": "šmarnica",
+   "photos": [
+    {
+     "src": "phoenicurus-ochruros-1.webp",
+     "model": "Phoenicurus ochruros"
+    }
+   ]
+  },
+  {
+   "id": "aegithalos-caudatus",
+   "name": "dolgorepka",
+   "photos": [
+    {
+     "src": "aegithalos-caudatus-1.webp",
+     "model": "Aegithalos caudatus"
+    }
+   ]
+  },
+  {
+   "id": "alcedo-atthis",
+   "name": "vodomec",
+   "photos": [
+    {
+     "src": "alcedo-atthis-1.webp",
+     "model": "Alcedo atthis"
+    }
+   ]
+  },
+  {
+   "id": "upupa-epops",
+   "name": "smrdokavra",
+   "photos": [
+    {
+     "src": "upupa-epops-1.webp",
+     "model": "Upupa epops"
+    }
+   ]
+  },
+  {
+   "id": "cuculus-canorus",
+   "name": "kukavica",
+   "photos": [
+    {
+     "src": "cuculus-canorus-1.webp",
+     "model": "Cuculus canorus"
+    }
+   ]
+  },
+  {
+   "id": "strix-aluco",
+   "name": "lesna sova",
+   "photos": [
+    {
+     "src": "strix-aluco-1.webp",
+     "model": "Strix aluco"
+    }
+   ]
+  },
+  {
+   "id": "coccothraustes-coccothraustes",
+   "name": "dlesk",
+   "photos": [
+    {
+     "src": "coccothraustes-coccothraustes-1.webp",
+     "model": "Coccothraustes coccothraustes"
+    }
+   ]
+  },
+  {
+   "id": "oriolus-oriolus",
+   "name": "kobilar",
+   "photos": [
+    {
+     "src": "oriolus-oriolus-1.webp",
+     "model": "Oriolus oriolus"
+    }
+   ]
+  },
+  {
+   "id": "lanius-collurio",
+   "name": "rjavi srakoper",
+   "photos": [
+    {
+     "src": "lanius-collurio-1.webp",
+     "model": "Lanius collurio"
+    }
+   ]
+  },
+  {
+   "id": "alauda-arvensis",
+   "name": "poljski škrjanec",
+   "photos": [
+    {
+     "src": "alauda-arvensis-1.webp",
+     "model": "Alauda arvensis"
+    }
+   ]
+  },
+  {
+   "id": "fulica-atra",
+   "name": "Liska",
+   "photos": [
+    {
+     "src": "fulica-atra-1.webp",
+     "model": "Fulica atra"
+    }
+   ]
+  }
+ ]
+}

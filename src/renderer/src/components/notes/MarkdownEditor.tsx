@@ -78,6 +78,8 @@ export default function MarkdownEditor({
         const spec = base(inner)
         return {
           ...spec,
+          // Typing at a link's end is plain text, not more link: as in most editors.
+          inclusive: false,
           toDOM: (mark: Mark, inline: boolean) => {
             const [tag, attrs] = spec.toDOM?.(mark, inline) as [string, Record<string, unknown>]
             return [tag, { ...attrs, 'data-href': mark.attrs.href }, 0]

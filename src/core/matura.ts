@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer'
+import { randomUUID } from 'node:crypto'
 import { IPC } from '@shared/ipc'
-import type { MaturaAttempt, MaturaCatalog, MaturaHistory } from '@shared/matura'
+import type { MaturaAttempt, MaturaCatalog, MaturaHistory, MaturaMock, MaturaTask } from '@shared/matura'
 import { createQueue } from '@shared/queue'
 import { docs } from './docs'
 
@@ -12,7 +13,8 @@ import { docs } from './docs'
  * the API reads them (the Worker answers /matura/* itself with a 404), so they
  * stay behind the Access check like everything else.
  *
- * What the user scored lives in the "matura-history" document.
+ * What the user scored lives in the "matura-history" document, and the mock
+ * exams handed in in "matura-mocks".
  */
 
 /** The Worker's assets binding: `env.ASSETS`. */
@@ -27,6 +29,35 @@ const IMAGE_PATH = /^img\/(?:slo|mat|ang|rac)\/\d{4}-[1-3]\/[0-9a-f]{16}\.webp$/
 async function asset(assets: Assets, path: string, type: string): Promise<Response | null> {
   const response = await assets.fetch(ASSET + path)
   return response.ok && (response.headers.get('content-type') ?? '').startsWith(type) ? response : null
+}
+
+/** The same assets, for the Durable Object's ops that read the papers (the tutor). Set by the Worker. */
+let bound: Assets | null = null
+
+export function setAssets(assets: Assets | undefined): void {
+  bound = assets ?? null
+}
+
+let catalogCache: MaturaCatalog | null = null
+
+/** One task from the catalog, read once per Durable Object instance. */
+export async function findTask(id: unknown): Promise<MaturaTask> {
+  if (!bound) throw new Error('The papers are not available here.')
+  if (!catalogCache) {
+    const response = await asset(bound, 'catalog.json', 'application/json')
+    if (!response) throw new Error('The papers are not in the cloud yet. Publish them first.')
+    catalogCache = (await response.json()) as MaturaCatalog
+  }
+  const task = catalogCache.tasks.find((item) => item.id === id)
+  if (!task) throw new Error('That task is not in the catalog.')
+  return task
+}
+
+/** A page image as base64, for Gemini. */
+export async function pageImage(path: string): Promise<{ mime: string; base64: string }> {
+  const response = bound && IMAGE_PATH.test(path) ? await asset(bound, path, 'image/webp') : null
+  if (!response) throw new Error('A page of this task is missing from the cloud. Publish the papers again.')
+  return { mime: 'image/webp', base64: Buffer.from(await response.arrayBuffer()).toString('base64') }
 }
 
 /**
@@ -90,7 +121,61 @@ export function recordMatura(taskId: unknown, points: unknown, max: unknown): Pr
   })
 }
 
-/** Forgets every score. Queued, so a score still on its way is wiped too rather than left over. */
+/** Forgets every score and every mock. Queued, so a score still on its way is wiped too rather than left over. */
 export function resetMatura(): Promise<void> {
-  return queue(() => docs().write('matura-history', { tasks: {} }))
+  return queue(async () => {
+    await docs().write('matura-history', { tasks: {} })
+    await docs().write('matura-mocks', { mocks: [] })
+  })
+}
+
+/* ---------- Mock exams ---------- */
+
+const MAX_MOCKS = 300
+const SUBJECTS = new Set(['slo', 'mat', 'ang', 'rac'])
+const SITTING = /^\d{4}-[1-3]$/
+
+async function readMocks(): Promise<MaturaMock[]> {
+  const raw = (await docs().read('matura-mocks')) as { mocks?: unknown } | null
+  return Array.isArray(raw?.mocks) ? (raw.mocks as MaturaMock[]) : []
+}
+
+/** Oldest first. */
+export function maturaMocks(): Promise<MaturaMock[]> {
+  return queue(readMocks)
+}
+
+const whole = (value: unknown, min: number, max: number): value is number =>
+  Number.isInteger(value) && (value as number) >= min && (value as number) <= max
+
+export function recordMock(input: unknown): Promise<MaturaMock> {
+  const { subject, sitting, pola, points, max, minutes, limit } = (input ?? {}) as Record<string, unknown>
+  const valid =
+    typeof subject === 'string' &&
+    SUBJECTS.has(subject) &&
+    typeof sitting === 'string' &&
+    SITTING.test(sitting) &&
+    whole(pola, 0, 3) &&
+    whole(max, 1, 1000) &&
+    whole(points, 0, max as number) &&
+    whole(minutes, 0, 1000) &&
+    whole(limit, 0, 1000)
+  if (!valid) return Promise.reject(new Error('Poskusne mature ni bilo mogoče shraniti.'))
+
+  return queue(async () => {
+    const mock = {
+      id: randomUUID(),
+      subject,
+      sitting,
+      pola,
+      points,
+      max,
+      minutes,
+      limit,
+      at: new Date().toISOString()
+    } as MaturaMock
+    const mocks = [...(await readMocks()), mock].slice(-MAX_MOCKS)
+    await docs().write('matura-mocks', { mocks })
+    return mock
+  })
 }

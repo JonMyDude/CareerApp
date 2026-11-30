@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { Note, NoteInput } from '@shared/types'
 import { ipcErrorMessage } from './ipcError'
+import { useNavStore } from './useNavStore'
 
 /**
  * The notes list. The open note's text lives in its editor until it's saved,
@@ -17,6 +18,12 @@ interface NotesState {
   /** Creates when `id` is null. Resolves with the saved note; rejects (after setting `error`) on failure. */
   save: (id: string | null, input: NoteInput) => Promise<Note>
   remove: (id: string) => Promise<void>
+  /** Markdown added to the end of a note, or of the Inbox (id null). Rejects with a readable message. */
+  append: (id: string | null, markdown: string) => Promise<Note>
+  /** A note another tab wants shown; the Notes tab opens it and clears this. */
+  opening: string | null
+  /** Switches to the Notes tab with this note open. */
+  openNote: (id: string) => void
   setError: (error: string | null) => void
 }
 
@@ -65,6 +72,22 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     } catch (error) {
       set({ notes: previous, error: ipcErrorMessage(error) })
     }
+  },
+
+  append: async (id, markdown) => {
+    try {
+      const saved = await window.api.notes.append(id, markdown)
+      set({ notes: newestFirst([saved, ...get().notes.filter((note) => note.id !== saved.id)]) })
+      return saved
+    } catch (error) {
+      throw new Error(ipcErrorMessage(error))
+    }
+  },
+
+  opening: null,
+  openNote: (id) => {
+    set({ opening: id })
+    useNavStore.getState().setTab('notes')
   },
 
   setError: (error) => set({ error })

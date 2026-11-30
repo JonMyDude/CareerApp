@@ -89,6 +89,8 @@ interface CalculatorState {
   toggleInverse: () => void
   /** A keypad key, "=" or "clear". */
   press: (key: CalcKey) => void
+  /** A click in the display: the cursor to that gap. Like ← →, it reopens a worked-out calculation. */
+  setCursor: (cursor: number) => void
   setSheetHeight: (height: number) => void
 }
 
@@ -144,6 +146,11 @@ export const useCalculatorStore = create<CalculatorState>((set, get) => ({
       }
     }
     set({ expr: apply(start, key), result: null, inverse: inverse && !(pressed in INVERSE) })
+  },
+
+  setCursor: (cursor) => {
+    const { expr } = get()
+    set({ expr: { ...expr, cursor: Math.max(0, Math.min(expr.tokens.length, cursor)) }, result: null })
   },
 
   setSheetHeight: (sheetHeight) => set({ sheetHeight })

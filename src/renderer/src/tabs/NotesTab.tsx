@@ -58,14 +58,24 @@ export default function NotesTab(): React.JSX.Element {
     setFocus(false)
   }, [setFocus])
 
+  // A note another tab asked for (an essay, "Save to notes") opens first.
+  const opening = useNotesStore((state) => state.opening)
   // A wide window opens the top note by itself, the first time the tab shows.
   const started = useRef(false)
   useEffect(() => {
-    if (started.current || status !== 'ready' || !wide || !active) return
+    if (status !== 'ready' || !active) return
+    if (opening) {
+      started.current = true
+      useNotesStore.setState({ opening: null })
+      const asked = notes.find((note) => note.id === opening)
+      if (asked) void open(asked)
+      return
+    }
+    if (started.current || !wide) return
     started.current = true
     const first = orderNotes(notes)[0]
     if (first) void open(first)
-  }, [status, wide, active, notes, open])
+  }, [status, wide, active, notes, open, opening])
 
   // Back on a phone: from the note to the list.
   useBackToClose(!wide && session !== null, () => void close())

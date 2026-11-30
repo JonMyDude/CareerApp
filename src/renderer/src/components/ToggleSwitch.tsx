@@ -16,7 +16,8 @@ export function SwitchTrack({ checked, disabled = false }: { checked: boolean; d
       p="2px"
       borderRadius="full"
       bg={checked ? 'app.accent' : 'app.borderStrong'}
-      opacity={disabled ? 0.5 : 1}
+      // Locked on still reads as on (Poskusna matura's timer); only a locked off fades.
+      opacity={disabled && !checked ? 0.5 : 1}
       transition="background-color 150ms ease"
     >
       <Box

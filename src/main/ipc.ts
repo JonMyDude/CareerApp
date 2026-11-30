@@ -5,6 +5,7 @@ import { getOpenAtLogin, refreshBackground, setOpenAtLogin } from './background'
 import { getCloudInfo, setCloudConnection, uploadLocalData } from './cloud'
 import { readConfig, updateLocalSettings } from './config'
 import { exportHistory, exportNote, revealLastExport } from './exportFile'
+import { setFocusAlarm } from './focusAlarm'
 import { openLink, rememberFiles, revealLink, saveAttachmentCopy } from './noteFiles'
 import { remote } from './remote'
 import { testReminder } from './reminder'
@@ -55,6 +56,26 @@ const CLOUD_CHANNELS = [
   IPC.questionsStats,
   IPC.questionsMistakes,
   IPC.usageGet,
+  IPC.examsList,
+  IPC.examsSave,
+  IPC.examsRemove,
+  IPC.focusSummary,
+  IPC.geoHistory,
+  IPC.geoRecord,
+  IPC.geoReset,
+  IPC.brandHistory,
+  IPC.brandRecord,
+  IPC.brandReset,
+  IPC.birdHistory,
+  IPC.birdRecord,
+  IPC.birdReset,
+  IPC.flowerHistory,
+  IPC.flowerRecord,
+  IPC.flowerReset,
+  IPC.meatHistory,
+  IPC.meatRecord,
+  IPC.meatReset,
+  IPC.focusRecord,
   IPC.notesList,
   IPC.notesSave,
   IPC.notesRemove,
@@ -62,11 +83,16 @@ const CLOUD_CHANNELS = [
   IPC.notesAttachChunk,
   IPC.notesAttachment,
   IPC.notesDetach,
+  IPC.notesAppend,
   IPC.maturaCatalog,
   IPC.maturaImage,
   IPC.maturaHistory,
   IPC.maturaRecord,
   IPC.maturaReset,
+  IPC.maturaMocks,
+  IPC.maturaRecordMock,
+  IPC.maturaHint,
+  IPC.maturaFeedback,
   // Write-only: the key goes to the cloud and nothing ever reads it back.
   IPC.settingsSetApiKey
 ]
@@ -99,6 +125,7 @@ export function registerIpcHandlers(): void {
     return settingsInfo()
   })
   handle(IPC.reminderTest, () => testReminder())
+  handle(IPC.focusAlarm, (_event, at: unknown, title: unknown, body: unknown) => setFocusAlarm(at, title, body))
 
   handle(IPC.cloudGet, () => getCloudInfo())
   handle(IPC.cloudSet, (_event, connection: CloudConnection) => setCloudConnection(connection))

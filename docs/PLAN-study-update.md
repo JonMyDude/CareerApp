@@ -1,6 +1,16 @@
 # Plan: the study update
 
-Status: proposed, 2026-10-12. Builds on the `notes-workspace` branch.
+Status: phases 2–5 built 2026-10-13, as changed below; phase 1 not started.
+Builds on the `notes-workspace` branch.
+
+Changes made while building:
+- Phase 2 became an exam calendar in the Quiz tab (date, subject, what it
+  covers). An exam with a description aims that subject's quiz questions at
+  it; without one the quiz is exactly as before. No Today screen, no Matura
+  tagging, no Daily weighting.
+- Phase 3: a mock only when switched on before starting; graded on the 50/63/
+  76/89 % scale as an estimate.
+- Phase 5: the focus timer lives in the rail (More on a phone), not on Today.
 
 The app has good study tools that don't talk to each other: quiz mistakes,
 Matura scores, notes and the daily pick each live in their own tab, and

@@ -55,6 +55,8 @@ export interface NoteInput {
 }
 
 export const MAX_NOTE_LENGTH = 100_000
+/** Where "Save to notes" puts things unless another note is picked. Made on first use. */
+export const INBOX_TITLE = 'Inbox'
 /** All notes are one Durable Object value, and a value can't pass 2 MB. */
 export const MAX_NOTES_BYTES = 1_900_000
 
@@ -209,7 +211,27 @@ export interface QuestionRequest {
   tezavnost: number
   /** 1-10. */
   stevilo: number
+  /** What an upcoming exam covers: the questions stay inside it. Absent, the quiz is as it always was. */
+  fokus?: string
 }
+
+/* ---------- Exams (the Quiz tab's calendar) ---------- */
+
+export interface Exam {
+  id: string
+  /** YYYY-MM-DD, the user's own calendar day. */
+  date: string
+  predmet: string
+  /** '' when not given: a practice round uses the class picked in the quiz setup. */
+  razred: string
+  /** What the exam covers. Empty, quizzes for this subject stay as they were. */
+  opis: string
+  createdAt: string
+}
+
+export type ExamInput = Pick<Exam, 'date' | 'predmet' | 'razred' | 'opis'>
+
+export const MAX_EXAM_DESCRIPTION = 500
 
 /** Where an answered question came from — recorded with the answer. */
 export interface QuizAnswerMeta {
@@ -302,7 +324,34 @@ export interface UsageSummary {
   /** Thinking tokens, billed as output. 0 on models that don't think. */
   thoughtTokens: number
   totalTokens: number
-  byFeature: { daily: number; quiz: number; explain: number }
+  byFeature: { daily: number; quiz: number; explain: number; tutor: number }
   /** Optional self-set ceiling; Google exposes no per-key quota to read. */
   budget: number | null
+}
+
+/* ---------- AI tutor (Matura) ---------- */
+
+/** A writing task's text, assessed against its official criteria by Gemini. An estimate, not a grade. */
+export interface WritingFeedback {
+  points: number
+  max: number
+  criteria: { name: string; points: number; max: number; comment: string }[]
+  strengths: string[]
+  improvements: string[]
+  /** Remarks tied to a quoted passage of the text. */
+  comments: { quote: string; comment: string }[]
+  summary: string
+}
+
+/** Long enough to assess, short enough for one request. */
+export const MIN_FEEDBACK_CHARS = 200
+export const MAX_FEEDBACK_CHARS = 20_000
+
+/* ---------- Focus timer ---------- */
+
+export interface FocusSummary {
+  /** Minutes focused today. */
+  today: number
+  /** The last seven days, per subject, most first. */
+  week: { subject: string; minutes: number }[]
 }

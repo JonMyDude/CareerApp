@@ -1,7 +1,7 @@
 import { createHash, randomInt, randomUUID } from 'node:crypto'
 import { MAX_QUESTIONS, MIN_QUESTIONS } from '@shared/curriculum'
 import { createQueue } from '@shared/queue'
-import type { QuestionRequest, QuizQuestion } from '@shared/types'
+import { MAX_EXAM_DESCRIPTION, type QuestionRequest, type QuizQuestion } from '@shared/types'
 import { generateQuizQuestions, type RawQuizQuestion } from './ai'
 import { docs } from './docs'
 
@@ -154,7 +154,11 @@ export function shuffleAnswers<T extends QuizQuestion>(question: T): T {
 function clampRequest(request: QuestionRequest): QuestionRequest {
   const stevilo = Math.max(MIN_QUESTIONS, Math.min(MAX_QUESTIONS, Math.round(request.stevilo)))
   const tezavnost = Math.max(1, Math.min(3, Math.round(request.tezavnost)))
-  return { ...request, stevilo, tezavnost }
+  // An exam's description, or nothing: then the round is exactly as before exams existed.
+  const fokus = typeof request.fokus === 'string' ? request.fokus.trim().slice(0, MAX_EXAM_DESCRIPTION) : ''
+  const { fokus: _dropped, ...rest } = request
+  void _dropped
+  return { ...rest, stevilo, tezavnost, ...(fokus ? { fokus } : {}) }
 }
 
 /**
@@ -169,8 +173,9 @@ export async function generateQuestions(input: QuestionRequest): Promise<QuizQue
 
   const data = await read()
 
-  // Newest 30 topics for this subject become izogni_se.
-  const izogniSe = [
+  // Newest 30 topics for this subject become izogni_se. Not for an exam's
+  // round: its topics are the point, and repeats are caught by hash anyway.
+  const izogniSe = request.fokus ? [] : [
     ...new Set(
       data.topics
         .filter((topic) => topic.predmet === request.predmet)

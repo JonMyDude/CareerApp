@@ -8,9 +8,9 @@ project root as `CLAUDE.md` so it's loaded automatically.
 A Windows desktop app, the same app on the web, and an Android app
 (Capacitor, `android/`), built in React, for
 tracking learning interests and generating daily prompts to explore them. Both
-read and write one copy of the data in the user's own Cloudflare account. Six tabs plus a Settings page
-(the gear at the bottom of the rail; on a phone, Interests, Explanation and
-Settings sit behind the bottom bar's More button).
+read and write one copy of the data in the user's own Cloudflare account. Eleven tabs plus a Settings page
+(the gear at the bottom of the rail; on a phone, Interests, Explanation,
+GeoFind, Brand, Meso, Ptice, Rože and Settings sit behind the bottom bar's More button).
 
 ## The tabs
 
@@ -36,14 +36,20 @@ Settings sit behind the bottom bar's More button).
    LaTeX, typeset with bundled KaTeX; Matematika questions get the Matura
    calculator, and every question a blackboard under Ta krog. On Android, a
    Duolingo-style daily nudge to do a 5-question quiz, with a quiz streak and a
-   home-screen streak widget.
+   home-screen streak widget. Below the setup, an exam calendar (date,
+   subject, what it covers) with countdowns: an exam with a description aims
+   that subject's questions at it until the day; with none, the quiz is
+   exactly as before.
 
 5. **Matura** — real past poklicna matura tasks (Slovenščina, Matematika,
    Angleščina, Računalništvo) cut from Ric's papers by `scripts/matura`, never AI. One task at
    a time, reveal the official navodila, self-score. Includes listening (from
    the transcript), an essay menu, a Duolingo-style calculator with a
    scientific mode on Matematika and Računalništvo tasks, and a squared blackboard per task (S Pen,
-   pinch-zoom) under the Ta krog card. The papers are © Državni izpitni center:
+   pinch-zoom) under the Ta krog card. A mock exam (poskusna matura) when
+   switched on before a Cela pola: no solutions until handed in, then a
+   grade estimate. Hints and essay feedback are AI on request, cached in the
+   cloud — the tasks themselves never are. The papers are © Državni izpitni center:
    they stay in the gitignored `matura-data/` and the user's own cloud, and
    are never committed. See README.md → Matura.
 
@@ -51,8 +57,44 @@ Settings sit behind the bottom bar's More button).
    headings, tables, code, search, pins, autosave, an expanded view. Files can
    be attached (stored in the cloud in chunks) or, on the desktop, linked from
    the PC and opened in place. Export to Markdown, text, Word and (desktop)
-   PDF. No AI call. It fills the window instead of using `Page`. See
-   README.md → Notes.
+   PDF. "Save to notes" from the quiz, explanations and Matura appends to an
+   Inbox note. The only AI call is feedback on a Matura essay written in a
+   note. It fills the window instead of using `Page`. See README.md → Notes.
+
+7. **GeoFind** — a map game: given a Slovenian village or town, or a world
+   country, find it on a pannable, zoomable canvas map and click its dot.
+   "Skrij imena" swaps every name on the map for "• • •"; "Pokrajine" draws
+   the traditional regions faintly. Progress per place
+   in the `geo-history` document. No AI call. The map data is bundled open
+   data (OpenStreetMap, geoBoundaries, Natural Earth) built once by
+   `npm run geo:build` (`scripts/geo`) into `src/renderer/src/geo/*.json` and
+   committed; the app never fetches map data. Fills the window like Notes.
+   See README.md → GeoFind.
+
+8. **Brand** — a recognition quiz: one logo ("Logo") or one car photo
+   ("Avto") and four brand names to pick from; 1–4 answer, Enter moves on.
+   v1 has one category, Avtomobili (60 brands); clothing is meant to be one
+   more data file. Progress per question in the `brand-history` document.
+   No AI call. The images are freely licensed Wikimedia Commons files, built
+   once by `npm run brand:build` (`scripts/brand`) into WebP in
+   `src/renderer/src/brand/` with `attribution.json`, and committed; the app
+   never fetches an image. See README.md → Brand.
+
+9. **Meso** — the cuts of beef, pork and chicken: a Slovene name to put in
+   English, the reverse, or a cut lit on the animal to name; four options.
+   After each answer a butcher's-chart drawing of the animal shows where the
+   cut is. The cuts are in `src/shared/meat.ts`, the drawings (SVG shapes per
+   cut) in `components/meat/AnimalDiagram.tsx`. Progress per question in the
+   `meat-history` document. No AI call. See README.md → Meso.
+
+10. **Ptice** and 11. **Rože** — Brand's photo question on common Slovenian
+   birds (43) and flowers (44): a photo, four Slovene names, the Latin name
+   after answering. Same component as Brand (`ImageQuiz` in `BrandTab.tsx`),
+   images built the same way (`scripts/brand/birds.json`, `flowers.json`),
+   progress in `bird-history` and `flower-history`. No shortcut: Ctrl+1–9 are
+   taken. See README.md → Ptice in Rože.
+
+A **Focus** timer in the rail logs study minutes per subject.
 
 ## Explicitly out of scope (don't build this)
 
@@ -87,7 +129,8 @@ file-by-file layout.
   `window.api.interests`.
 - **Storage**: one JSON document per former file (interests, daily, questions,
   quiz-history, usage, settings, matura-history, notes, note-attachments,
-  plus attachment chunks) in a single Cloudflare Durable Object, owned
+  plus attachment chunks, exams, matura-mocks, matura-hints, writing-feedback,
+  focus, geo-history, brand-history, meat-history, bird-history, flower-history) in a single Cloudflare Durable Object, owned
   by `src/core` through the `Docs` seam in `core/docs.ts`. Deliberately not a
   relational schema — they're flat lists, don't over-engineer it. The desktop
   keeps only its own `config.json` and `window-theme.json` in

@@ -16,10 +16,17 @@ import {
   setEntryDone,
   setEntryNote
 } from './daily'
+import { BRAND_ID } from '@shared/brand'
+import { MEAT_ID } from '@shared/meat'
+import { historyDoc } from './history'
 import { DOC_NAMES, docs } from './docs'
+import { listExams, removeExam, saveExam } from './exams'
+import { focusSummary, recordFocus } from './focus'
+import { geoHistory, recordGeo, resetGeo } from './geo'
 import { createInterest, listInterests, removeInterest, updateInterest } from './interests'
 import { exportMarkdown } from './markdown'
 import {
+  appendToNote,
   createAttachment,
   getAttachmentChunk,
   listNotes,
@@ -28,10 +35,11 @@ import {
   removeNote,
   saveNote
 } from './notes'
-import { maturaHistory, recordMatura, resetMatura } from './matura'
+import { maturaHistory, maturaMocks, recordMatura, recordMock, resetMatura } from './matura'
 import { generateQuestions, markQuestionsSeen } from './questions'
 import { getMistakes, getQuizStats, recordAnswer } from './quizHistory'
 import { getSettingsInfo, updateSettings, writeApiKey } from './settings'
+import { maturaHint, writingFeedback } from './tutor'
 import { getUsage } from './usage'
 
 /**
@@ -40,6 +48,12 @@ import { getUsage } from './usage'
  * Arguments arrive as JSON, so every function validates what it takes.
  */
 type Op = (...args: never[]) => Promise<unknown>
+
+// The quiz tabs' progress, a document each. Ptice and Rože use Brand's question ids.
+const brand = historyDoc('brand-history', BRAND_ID)
+const birds = historyDoc('bird-history', BRAND_ID)
+const flowers = historyDoc('flower-history', BRAND_ID)
+const meat = historyDoc('meat-history', MEAT_ID)
 
 const OPS: Record<string, Op> = {
   [IPC.interestsList]: () => listInterests(),
@@ -66,6 +80,29 @@ const OPS: Record<string, Op> = {
 
   [IPC.usageGet]: () => getUsage(),
 
+  // Arguments are validated inside exams.ts.
+  [IPC.examsList]: () => listExams(),
+  [IPC.examsSave]: (id: unknown, input: unknown) => saveExam(id, input),
+  [IPC.examsRemove]: (id: unknown) => removeExam(id),
+
+  [IPC.focusSummary]: () => focusSummary(),
+  [IPC.geoHistory]: () => geoHistory(),
+  [IPC.geoRecord]: (id: unknown, correct: unknown) => recordGeo(id, correct),
+  [IPC.geoReset]: () => resetGeo(),
+  [IPC.brandHistory]: () => brand.history(),
+  [IPC.brandRecord]: (id: unknown, correct: unknown) => brand.record(id, correct),
+  [IPC.brandReset]: () => brand.reset(),
+  [IPC.birdHistory]: () => birds.history(),
+  [IPC.birdRecord]: (id: unknown, correct: unknown) => birds.record(id, correct),
+  [IPC.birdReset]: () => birds.reset(),
+  [IPC.flowerHistory]: () => flowers.history(),
+  [IPC.flowerRecord]: (id: unknown, correct: unknown) => flowers.record(id, correct),
+  [IPC.flowerReset]: () => flowers.reset(),
+  [IPC.meatHistory]: () => meat.history(),
+  [IPC.meatRecord]: (id: unknown, correct: unknown) => meat.record(id, correct),
+  [IPC.meatReset]: () => meat.reset(),
+  [IPC.focusRecord]: (subject: unknown, minutes: unknown) => recordFocus(subject, minutes),
+
   // Arguments are validated inside notes.ts.
   [IPC.notesList]: () => listNotes(),
   [IPC.notesSave]: (id: unknown, input: NoteInput) => saveNote(id, input),
@@ -74,11 +111,17 @@ const OPS: Record<string, Op> = {
   [IPC.notesAttachChunk]: (id: unknown, index: unknown, data: unknown) => putAttachmentChunk(id, index, data),
   [IPC.notesAttachment]: (id: unknown, index: unknown) => getAttachmentChunk(id, index),
   [IPC.notesDetach]: (id: unknown) => removeAttachment(id),
+  [IPC.notesAppend]: (id: unknown, markdown: unknown) => appendToNote(id, markdown),
 
   [IPC.maturaHistory]: () => maturaHistory(),
   // Arguments are validated inside matura.ts; malformed ones are refused.
   [IPC.maturaRecord]: (taskId: unknown, points: unknown, max: unknown) => recordMatura(taskId, points, max),
   [IPC.maturaReset]: () => resetMatura(),
+  [IPC.maturaMocks]: () => maturaMocks(),
+  [IPC.maturaRecordMock]: (mock: unknown) => recordMock(mock),
+  // AI calls, cached in tutor.ts; arguments are validated there.
+  [IPC.maturaHint]: (taskId: unknown, level: unknown) => maturaHint(taskId, level),
+  [IPC.maturaFeedback]: (taskId: unknown, text: unknown) => writingFeedback(taskId, text),
 
   // Reports only WHETHER a key exists — the key itself never leaves the cloud.
   [IPC.settingsGet]: () => getSettingsInfo(),

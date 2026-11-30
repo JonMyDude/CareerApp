@@ -55,6 +55,9 @@ const api = {
     /** An `attachment:` saved where the user picks. */
     saveCopy: (url: string): Promise<ExportResult> => ipcRenderer.invoke(IPC.filesSaveCopy, url)
   },
+  /** A notification when a focus session ends; null cancels it. */
+  alarm: (at: number | null, title: string, body: string): Promise<void> =>
+    ipcRenderer.invoke(IPC.focusAlarm, at, title, body),
   reminder: {
     /**
      * Shows today's reminder now, as it would look. Never spends tokens. Android

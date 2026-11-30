@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Box, chakra, Flex, Image, Portal, Tabs, Text } from '@chakra-ui/react'
 import { AnimatePresence, motion } from 'motion/react'
-import { LuEllipsis, LuRefreshCw } from 'react-icons/lu'
+import { LuEllipsis, LuRefreshCw, LuTimer } from 'react-icons/lu'
 import logo from '../logo.png'
 import { SETTINGS_TAB, TABS, type TabDef } from '../tabs/config'
 import UsageMeter from './UsageMeter'
+import { FocusPanel, FocusPill, useFocusLabel } from './FocusTimer'
+import { useFocusStore } from '../store/useFocusStore'
 import { useBackToClose } from '../lib/backButton'
 import { refreshAll } from '../lib/refresh'
 import { useNavStore } from '../store/useNavStore'
@@ -62,22 +64,10 @@ function ItemContent({
 }): React.JSX.Element {
   return (
     <>
-      <Box
-        as="span"
-        display="flex"
-        fontSize="18px"
-        color={selected ? 'app.accent' : 'app.railIcon'}
-      >
+      <Box as="span" display="flex" fontSize="18px" color={selected ? 'app.accent' : 'app.railIcon'}>
         {item.icon}
       </Box>
-      <Text
-        as="span"
-        flex="1"
-        fontSize="14px"
-        fontWeight="600"
-        whiteSpace="nowrap"
-        display={wideRailOnly}
-      >
+      <Text as="span" flex="1" fontSize="14px" fontWeight="600" whiteSpace="nowrap" display={wideRailOnly}>
         {item.label}
       </Text>
       {hint && !selected && (
@@ -87,6 +77,10 @@ function ItemContent({
           color="app.textFaint"
           whiteSpace="nowrap"
           display={wideRailOnly}
+          // Shown on hover only (see the tab list): kept in place so nothing shifts.
+          opacity="0"
+          transition="opacity 120ms ease"
+          data-rail-hint
         >
           {hint}
         </Text>
@@ -119,6 +113,9 @@ export default function SideRail({ selected }: Props): React.JSX.Element {
   const settingsOpen = selected === SETTINGS_TAB.id
   const [refreshing, setRefreshing] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [focusAt, setFocusAt] = useState<{ x: number; y: number } | null>(null)
+  const focusLabel = useFocusLabel()
+  const focusing = useFocusStore((state) => state.running !== null)
   const moreSelected = MORE_ITEMS.some((item) => item.id === selected)
   useBackToClose(moreOpen, () => setMoreOpen(false))
 
@@ -150,7 +147,7 @@ export default function SideRail({ selected }: Props): React.JSX.Element {
       pb={{ base: 'calc(12px + env(safe-area-inset-bottom))', md: '3' }}
       bg={{ base: 'app.barBg', md: 'app.railBg' }}
       backdropFilter={{ base: 'blur(14px) saturate(1.4)', md: 'none' }}
-      borderRightWidth={{ base: '0', md: '1px' }}
+      // No divider beside the rail: its own background sets it apart. The phone bar keeps its top line.
       borderTopWidth={{ base: '1px', md: '0' }}
       borderColor="app.border"
       css={{ WebkitAppRegion: 'drag', userSelect: 'none' }}
@@ -177,17 +174,20 @@ export default function SideRail({ selected }: Props): React.JSX.Element {
         bg="transparent"
         p="0"
         w={{ base: 'auto', md: 'full' }}
+        css={{
+          '& [role=tab]:hover [data-rail-hint], & [role=tab]:focus-visible [data-rail-hint]': { opacity: 1 }
+        }}
       >
         {TABS.map((tab, position) => (
           <Tabs.Trigger
             key={tab.id}
             value={tab.id}
             aria-label={tab.label}
-            title={`${tab.label} (Ctrl+${position + 1})`}
+            title={position < 9 ? `${tab.label} (Ctrl+${position + 1})` : tab.label}
             {...itemStyle}
             display={tab.inMore ? { base: 'none', md: 'flex' } : 'flex'}
           >
-            <ItemContent item={tab} selected={selected === tab.id} hint={`Ctrl ${position + 1}`} />
+            <ItemContent item={tab} selected={selected === tab.id} hint={position < 9 ? `Ctrl ${position + 1}` : undefined} />
           </Tabs.Trigger>
         ))}
       </Tabs.List>
@@ -252,17 +252,67 @@ export default function SideRail({ selected }: Props): React.JSX.Element {
                       setMoreOpen(false)
                     }}
                   >
-                    <Box as="span" display="flex" fontSize="18px" color={selected === item.id ? 'app.accent' : 'app.railIcon'}>
+                    <Box
+                      as="span"
+                      display="flex"
+                      fontSize="18px"
+                      color={selected === item.id ? 'app.accent' : 'app.railIcon'}
+                    >
                       {item.icon}
                     </Box>
                     {item.label}
                   </chakra.button>
                 ))}
+                <chakra.button
+                  type="button"
+                  role="menuitem"
+                  display="flex"
+                  alignItems="center"
+                  gap="3"
+                  w="full"
+                  h="48px"
+                  px="3"
+                  borderRadius="10px"
+                  cursor="pointer"
+                  fontSize="15px"
+                  fontWeight="600"
+                  color="app.textMuted"
+                  _hover={{ bg: 'app.surfaceHover', color: 'app.text' }}
+                  onClick={() => {
+                    setMoreOpen(false)
+                    setFocusAt({ x: 8, y: window.innerHeight - 560 })
+                  }}
+                >
+                  <Box as="span" display="flex" fontSize="18px" color={focusing ? 'app.accent' : 'app.railIcon'}>
+                    <LuTimer />
+                  </Box>
+                  {focusLabel}
+                </chakra.button>
               </Box>
             </motion.div>
           )}
         </AnimatePresence>
       </Portal>
+
+      {/* The focus timer: a study session against the clock, its minutes logged per subject. */}
+      <chakra.button
+        type="button"
+        display={{ base: 'none', md: 'flex' }}
+        alignItems="center"
+        cursor="pointer"
+        aria-label="Focus timer"
+        title="Focus timer — study against the clock, minutes logged per subject"
+        onClick={(event) => {
+          const box = event.currentTarget.getBoundingClientRect()
+          setFocusAt(focusAt ? null : { x: box.right + 8, y: box.top - 120 })
+        }}
+        {...itemStyle}
+        mt="3"
+      >
+        <ItemContent item={{ label: focusLabel, icon: <LuTimer /> }} selected={focusing} />
+      </chakra.button>
+      <FocusPill onOpen={setFocusAt} />
+      <FocusPanel at={focusAt} onClose={() => setFocusAt(null)} />
 
       <Box flex="1" display={{ base: 'none', md: 'block' }} />
 
@@ -277,9 +327,18 @@ export default function SideRail({ selected }: Props): React.JSX.Element {
         title="Refresh — fetch the latest from the cloud"
         onClick={() => void refresh()}
         {...itemStyle}
-        css={{ WebkitAppRegion: 'no-drag', '& svg': refreshing ? { animation: 'app-spin 0.8s linear infinite' } : {} }}
+        css={{
+          WebkitAppRegion: 'no-drag',
+          '& svg': refreshing ? { animation: 'app-spin 0.8s linear infinite' } : {}
+        }}
       >
-        <ItemContent item={{ label: refreshing ? 'Refreshing…' : 'Refresh', icon: <LuRefreshCw /> }} selected={false} />
+        <ItemContent
+          item={{
+            label: refreshing ? 'Refreshing…' : 'Refresh',
+            icon: <LuRefreshCw />
+          }}
+          selected={false}
+        />
       </chakra.button>
 
       {/* A phone's bar has no room for it; Settings shows it there instead. */}

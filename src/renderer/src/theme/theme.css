@@ -81,6 +81,21 @@
   --app-note-sidebar: #f0f1f4;
   /* Over the note while files are dragged onto it */
   --app-drop-veil: rgba(245, 246, 248, 0.72);
+
+  /* GeoFind's map: sea, Slovenia (or the world's land), the land around */
+  --app-map-water: #cddff0;
+  --app-map-land: #fbfaf6;
+  --app-map-land-other: #e7e6e1;
+  --app-map-border: #8a93a3;
+  --app-map-line: #d7d4cc;
+  /* GeoFind's regions: lines and names faint enough to read past. */
+  --app-map-region: #c2b9a6;
+  --app-map-river: #7fb0de;
+  --app-map-dot: #3d4655;
+  --app-map-label: #1f2530;
+  --app-map-halo: rgba(255, 255, 255, 0.92);
+  --app-map-hit: #2e8b57;
+  --app-map-miss: #d13b3b;
   /* Pop-up menus float higher than cards */
   --app-menu-shadow: 0 12px 32px -10px rgba(16, 24, 40, 0.28), 0 2px 6px rgba(16, 24, 40, 0.08);
 
@@ -153,6 +168,19 @@
   --app-note-paper: #16181e;
   --app-note-sidebar: #111318;
   --app-drop-veil: rgba(18, 20, 25, 0.72);
+
+  --app-map-water: #0f1d2c;
+  --app-map-land: #1f242c;
+  --app-map-land-other: #171b21;
+  --app-map-border: #5d6878;
+  --app-map-line: #2d333d;
+  --app-map-region: #444c58;
+  --app-map-river: #2f5f8f;
+  --app-map-dot: #c5cdd8;
+  --app-map-label: #e8eaed;
+  --app-map-halo: rgba(15, 18, 24, 0.9);
+  --app-map-hit: #4cb782;
+  --app-map-miss: #f2645a;
   --app-menu-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.45);
 
   /* Effects */
@@ -272,6 +300,28 @@ body {
 .note-editor .milkdown .ProseMirror a[data-href^='file:']:hover {
   filter: brightness(0.96);
 }
+/* A Matura task, opened in its tab. */
+.note-editor .milkdown .ProseMirror a[data-href^='matura:'] {
+  padding: 1px 8px 1px 6px;
+  border-radius: 7px;
+  background: var(--app-streak-subtle);
+  color: var(--app-text);
+  font-weight: 550;
+  text-decoration: none;
+  cursor: pointer;
+}
+.note-editor .milkdown .ProseMirror a[data-href^='matura:']::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin: 0 5px -2px 0;
+  background: var(--app-streak);
+  -webkit-mask: var(--note-icon) center / contain no-repeat;
+  mask: var(--note-icon) center / contain no-repeat;
+  --note-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.42 10.92a1 1 0 0 0-.02-1.84L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.83l8.57 3.91a2 2 0 0 0 1.66 0zM22 10v6M6 12.5V16a6 3 0 0 0 12 0v-3.5'/%3E%3C/svg%3E");
+}
+
 /* A phone or a browser can't open a file on a PC. */
 .note-no-pc .milkdown .ProseMirror a[data-href^='file:'] {
   opacity: 0.6;

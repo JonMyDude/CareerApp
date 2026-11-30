@@ -104,9 +104,9 @@ export default function PopMenu({ at, items, onClose, label }: Props): React.JSX
               borderRadius="12px"
               boxShadow="var(--app-menu-shadow)"
             >
-              {items.map((item) => (
+              {items.map((item, position) => (
                 <chakra.button
-                  key={item.label}
+                  key={`${position}:${item.label}`}
                   type="button"
                   role="menuitem"
                   display="flex"

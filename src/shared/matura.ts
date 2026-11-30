@@ -142,3 +142,51 @@ export function pickTasks(tasks: MaturaTask[], history: MaturaHistory, params: M
   const seen = pool.filter((task) => history[task.id]).sort((a, b) => lastAt(a).localeCompare(lastAt(b)))
   return [...fresh, ...seen].slice(0, params.count)
 }
+
+/* ---------- Mock exams ---------- */
+
+/** A handed-in mock exam: a whole sitting (or one pola of it) under the real time limit. */
+export interface MaturaMock {
+  id: string
+  subject: MaturaSubject
+  /** sittingKey, "2019-1". */
+  sitting: string
+  /** 0 when every pola of the sitting was written. */
+  pola: number
+  points: number
+  max: number
+  /** Minutes taken to hand in, and the minutes allowed. */
+  minutes: number
+  limit: number
+  /** ISO 8601, when it was scored. */
+  at: string
+}
+
+export type MaturaMockInput = Omit<MaturaMock, 'id' | 'at'>
+
+export type Grade = 1 | 2 | 3 | 4 | 5
+
+export const GRADE_LABELS: Record<Grade, string> = {
+  1: 'nezadostno',
+  2: 'zadostno',
+  3: 'dobro',
+  4: 'prav dobro',
+  5: 'odlično'
+}
+
+/**
+ * A mock's grade from its share of the points, on the scale most Slovenian
+ * schools use: 50, 63, 76 and 89 %. Only an estimate — the Državni izpitni
+ * center sets the real thresholds per subject and sitting, and the final grade
+ * combines every pola (and, for some subjects, the school part).
+ */
+export function mockGrade(points: number, max: number): Grade {
+  const share = max > 0 ? (points / max) * 100 : 0
+  return share >= 89 ? 5 : share >= 76 ? 4 : share >= 63 ? 3 : share >= 50 ? 2 : 1
+}
+
+/** The time a mock allows: each pola's writing time, once. */
+export function mockLimit(tasks: MaturaTask[]): number {
+  const perPola = new Map(tasks.map((task) => [`${sittingKey(task)}-${task.pola}`, task.minutes ?? 0]))
+  return [...perPola.values()].reduce((sum, minutes) => sum + minutes, 0)
+}

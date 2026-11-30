@@ -13,13 +13,19 @@ import {
   allSubjects,
   subjectsFor
 } from '@shared/curriculum'
+import { todayKey } from '@shared/date'
+import { countdownLabel, daysUntil, focusExam } from '@shared/exams'
 import type { QuestionRequest } from '@shared/types'
 import { countMistakes, useQuizStats } from '../lib/quizStats'
 import { loadQuizSelection, saveQuizSelection } from '../store/quizPrefs'
+import { useExamsStore } from '../store/useExamsStore'
+import ExamCalendar from './ExamCalendar'
 import QuizStatsPanel from './QuizStatsPanel'
+import ToggleSwitch from './ToggleSwitch'
 
 interface Props {
-  onStart: (selection: QuestionRequest) => void
+  /** `examFocus`: aim the round at the subject's next exam, if it says what it covers. */
+  onStart: (selection: QuestionRequest, examFocus: boolean) => void
   /** Re-ask past mistakes for this selection — no AI call. */
   onReview: (selection: QuestionRequest) => void
 }
@@ -60,6 +66,10 @@ export default function QuizSetup({ onStart, onReview }: Props): React.JSX.Eleme
   const ready = Boolean(razred && predmet)
   // Mistakes for exactly this class and subject; "Naključno" counts them all.
   const mistakeCount = countMistakes(stats, razred, predmet)
+  // The exam this subject's quiz would practise for. A random subject finds its own when drawn.
+  const exams = useExamsStore((state) => state.exams)
+  const exam = predmet && predmet !== RANDOM ? focusExam(exams, predmet, todayKey()) : undefined
+  const [examFocus, setExamFocus] = useState(true)
 
   return (
     <Page
@@ -117,9 +127,30 @@ export default function QuizSetup({ onStart, onReview }: Props): React.JSX.Eleme
           {DIFFICULTY_LABELS[tezavnost]}
         </Text>
 
+        {exam && (
+          <Flex
+            align="center"
+            gap="4"
+            p="3.5"
+            borderRadius="12px"
+            bg={examFocus ? 'app.streakSubtle' : 'app.surfaceSubtle'}
+            data-exam-focus
+          >
+            <Box flex="1" minW="0">
+              <Text fontSize="13px" fontWeight="700" color={examFocus ? 'app.streak' : 'app.textMuted'}>
+                Vadi za preverjanje · {countdownLabel(daysUntil(exam.date, todayKey()))}
+              </Text>
+              <Text fontSize="12.5px" color="app.textMuted" lineClamp="2">
+                {exam.opis}
+              </Text>
+            </Box>
+            <ToggleSwitch label="Vprašanja iz snovi preverjanja" checked={examFocus} onChange={setExamFocus} />
+          </Flex>
+        )}
+
         <Flex gap="2" wrap="wrap">
           <Button
-            onClick={() => onStart({ razred, predmet, tezavnost, stevilo })}
+            onClick={() => onStart({ razred, predmet, tezavnost, stevilo }, examFocus)}
             disabled={!ready}
             h="42px"
             px="5"
@@ -145,6 +176,9 @@ export default function QuizSetup({ onStart, onReview }: Props): React.JSX.Eleme
           )}
         </Flex>
       </Stack>
+      <Box mt="6">
+        <ExamCalendar />
+      </Box>
     </Page>
   )
 }

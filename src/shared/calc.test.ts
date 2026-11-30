@@ -95,3 +95,21 @@ test('results read in Slovenian, and carry on as tokens', () => {
   assert.deepEqual(resultTokens(2e-10), ['2', '×', '1', '0', 'pow(', '−', '1', '0', ')'])
   assert.equal(evaluate(resultTokens(1.5e13), 'deg'), 1.5e13)
 })
+
+test('logₐ: the base box first, then the argument; whole answers stay whole', () => {
+  // Like ⁿ√: one key, two boxes, and ")" steps from the base into the argument.
+  assert.deepEqual(type('logb('), { tokens: ['logb(', ',', ')'], cursor: 1 })
+  assert.deepEqual(backspace(type('logb(')), EMPTY_EXPR)
+  assert.equal(value(['logb(', '2', ')', '8', ')']), 3)
+  assert.equal(value(['logb(', '3', ')', '8', '1', ')']), 4)
+  assert.equal(value(['logb(', '1', '0', ')', '1', '0', '0', '0', ')']), 3)
+  assert.equal(value(['logb(', '.', '5', ')', '8', ')']), -3)
+  assert.equal(shown(['logb(', '2', ')', '1', '0', ')']), '3,32192809489')
+  // Implied multiplication, and a base that is itself a calculation.
+  assert.equal(value(['2', 'logb(', '5', ')', '1', '2', '5', ')']), 6)
+  assert.equal(value(['logb(', '1', '+', '1', ')', '1', '6', ')']), 4)
+  fails(['logb(', '1', ')', '5', ')'], /Osnova/)
+  fails(['logb(', '−', '2', ')', '4', ')'], /Osnova/)
+  fails(['logb(', '2', ')', '0', ')'], /pozitivna števila/)
+  fails(['logb(', ')', '8', ')'], /ni dokončan/)
+})

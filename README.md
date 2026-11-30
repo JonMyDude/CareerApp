@@ -214,6 +214,8 @@ serialised through a queue so two fast edits can't lose one:
 | `quiz-history` | every quiz answer, and the mistakes to review |
 | `usage` | Gemini tokens per day and feature |
 | `settings` | Gemini key, model, budget |
+| `geo-history` | GeoFind: per place, attempts, correct, the last answer and when |
+| `brand-history` | Brand: the same, per question (`logo:audi`, `car:audi:1`) |
 
 Each document carries a `version` so a shape change can migrate instead of
 guessing. The desktop keeps only its own files in `%APPDATA%/career-app/`:
@@ -705,6 +707,26 @@ tab stays mounted, so the listener checks. Keys from a text field are ignored,
 and so is Enter on a focused button, which the browser already clicks: handling
 it too would skip a question.
 
+### Exams (Preverjanja)
+
+Below the quiz setup, a calendar of tests, oral exams and the matura
+(`components/ExamCalendar.tsx`, `core/exams.ts`, one `exams` document): a
+month grid with a dot on each exam day, the coming ones with a countdown
+("čez 3 dni", orange within three days), and a form for date, subject,
+optional class and what the exam covers. Click a day to see it; Dodaj adds one
+on that day.
+
+An exam that says what it covers aims the quiz: a round in its subject, until
+the day of the exam, sends that description as `fokus`, and only then does
+the prompt get its FOCUS_RULES block (`core/ai.ts`). The nearest such exam
+wins (`focusExam` in `shared/exams.ts`). No exams, or none with a
+description, and the request and prompt are byte for byte what they were
+before exams existed — a test checks this. The setup shows the exam it would
+practise for, with a switch to leave it out of one round; ▶ on an exam starts
+a round for it; and Android's 5-question nudge practises for any exam in the
+next seven days. A focused round doesn't pass `izogni_se` (the exam's topics
+are the point); repeats are still caught by the question hashes.
+
 ### Angleščina
 
 The spec's prompt asks for one fact per question, all in Slovenian. For English
@@ -808,6 +830,40 @@ use `scripts/matura/overrides.json`, keyed by task id:
   differ), "Pokaži merila" reveals the official criteria, and the score goes
   into the same history.
 
+### Poskusna matura (mock exams)
+
+Only when switched on before starting, and only for Cela pola. Writing: every
+task of the sitting, in any order (numbered buttons in the side column), under
+the real time limit (`mockLimit`: each pola's writing time once), with no
+solutions, hints or Enter-to-reveal. Oddaj polo (confirmed) or the clock
+running out hands it in; then each task is scored against the navodila as
+usual. The result: points, %, time used, the three tasks that cost the most,
+and a grade on the common school scale — 50, 63, 76 and 89 % for 2, 3, 4 and 5
+(`mockGrade`). It says plainly that this is an estimate: the Državni izpitni
+center sets the real thresholds per subject and sitting, and the final grade
+combines every pola. Mocks are kept in `matura-mocks` and listed per subject
+on the setup screen with the change since the last one; "reset progress"
+clears them too.
+
+### The tutor: hints and essay feedback
+
+AI on request only, and each answer is paid for once (`core/tutor.ts`).
+
+- **Namig** on a task, before its solution: three levels — a direction, a
+  first step, most of the working — never the answer. Gemini gets the task's
+  pages and its navodila as images. Cached per task and level in
+  `matura-hints`. Not offered in a mock.
+- **Essay feedback.** "Piši v zapiske" on an essay opens a note (the one
+  already linked to it, or a new one starting with a `matura:` link back).
+  In that note, ✨ sends the text, the task and its marking criteria to Gemini
+  and shows points per criterion, strengths, what would earn more, comments
+  on quoted sentences and a summary, in Slovenian. The same text is assessed
+  once (`writing-feedback`, last 40). Between 200 and 20,000 characters.
+
+The pages reach Gemini from the cloud: the Durable Object reads the papers
+through the Worker's assets binding (`setAssets`), so they never pass through
+a client. Both count as "Matura tutor" in the token meter.
+
 ### Računalo in tabla
 
 Two tools for solving the task on screen instead of on paper. Both are built
@@ -819,10 +875,20 @@ and on the board's toolbar):
 
 - Duolingo Math's keypad: x■, √, ⁿ√, ← →, digits, brackets, × ÷ + −, ⌫, %, =.
   A power, root or bracket goes in as a box you fill. → or `)` steps out of it,
-  and ⌫ never leaves half a structure behind. Holding ⌫ clears everything.
-- **Znanstveno** adds inv, sin, cos, tan, DEG/RAD, ln, log, π, e and n!. With
-  inv, the functions turn into sin⁻¹ … and eˣ, 10ˣ. The mode and DEG/RAD are
-  remembered.
+  and ⌫ never leaves half a structure behind. Holding ⌫ clears everything, and
+  so does **C** at the display's top right (shown once there's something to
+  clear).
+- A click or tap in the display puts the cursor there: the left half of a
+  character before it, the right half after it, empty space at the end. Each
+  drawn piece carries its two gaps (`data-gap`), so this works inside boxes too
+  (log₂(|8)). Like ← →, it reopens a calculation already worked out.
+- **Znanstveno** adds inv, sin, cos, tan, DEG/RAD, ln, log, logₐ, π, e and n!.
+  With inv, the functions turn into sin⁻¹ … and eˣ, 10ˣ. The mode and DEG/RAD
+  are remembered.
+- **logₐ** (log■) is a logarithm with any base. It works like ⁿ√: the base box
+  first, then → or `)` into the argument, so log₃ 81 is log■ 3 ) 81. The base
+  must be positive and not 1. A whole answer stays exactly whole (log₃ 81 = 4,
+  not 4,000000000000001).
 - Results use a decimal comma and 12 significant digits, so 0,1 + 0,2 = 0,3 and
   sin 180° = 0. A live result shows while typing. After =, an operator carries
   the answer on and a digit starts afresh. Impossible calculations say why
@@ -970,13 +1036,207 @@ colours live in the export module, not in `theme.css`.
 `Ctrl+N` new note, `Ctrl+F` search. On a phone the list and the note take turns,
 an open note hides the tab bar, and Back returns to the list.
 
+### Save to notes, and links back
+
+"Shrani v zapiske" / "Save to notes" on an answered quiz question, an
+explanation and a Matura task appends to the Inbox note (made on first use) or
+one of the five latest notes (`notes:append`, done in the cloud so it can't
+race an open editor). A Matura task is saved as a `matura:<id>` link, never a
+copy of the paper; in a note it's an orange chip that opens the task.
+
+Links end where they end: typing after a link is plain text (`inclusive:
+false` on the link mark), so writing after the link in an essay note doesn't
+grow the link.
+
 ### The phone's tab bar
 
-Six tabs plus Settings were too many icons for a phone's bottom bar. It shows
+Eight tabs plus Settings were too many icons for a phone's bottom bar. It shows
 Daily, Quiz, Matura and Notes, and a **More** button that opens a small menu
-with the tabs marked `inMore` in `tabs/config.tsx` (Interests, Explanation),
-then Settings. More is highlighted while one of those is open, and Back closes
+with the tabs marked `inMore` in `tabs/config.tsx` (Interests, Explanation, GeoFind,
+Brand), then Settings. More is highlighted while one of those is open, and Back closes
 the menu. The desktop rail is unchanged.
+
+## GeoFind
+
+Learn where places are. Pick **Vasi** (Slovenian villages), **Mesta** (cities
+and towns) or **Države** (the world's countries), 5, 10 or 20 of them, and
+**Naključno** or **Ponovi zgrešene**. Each turn names a place; find it on the
+map and click its dot (a country: anywhere in it). Wrong: the map glides to
+show both, with the distance in km. **Skrij imena**, set before the round,
+draws every name as "• • •" so it tests memory, not reading; the two names
+involved are revealed after each answer. **Pokrajine** (Slovenian maps only)
+draws the traditional regions faintly under everything: dashed borders and
+spaced capitals in `--app-map-region`, a hint you can read past. A round shows
+only the dots it asks for, plus towns and cities as landmarks: a Mesta round
+has no village dots at any zoom. **Končaj** ends a round early: the result
+counts the places answered so far (with none, it's back to the setup). No AI
+anywhere.
+
+Picking: places never asked come first, shuffled, then the least recently
+asked; "Ponovi zgrešene" takes the ones last answered wrong, oldest first
+(`shared/geo.ts`). Answers go to the `geo-history` document through
+`geo:history`, `geo:record` and `geo:reset`.
+
+### The map
+
+One `<canvas>` (`components/geo/GeoMap.tsx`), drawn imperatively: thousands of
+dots as React elements would crawl. Web Mercator into a ~1000-unit frame, then
+a pan/zoom view (`lib/geoMap.ts`, tested). Drag pans, the wheel or a trackpad
+pinch zooms at the cursor, two fingers pinch on a phone, and +/−/fit buttons.
+Labels are drawn in screen space at a constant size, with level of detail
+(cities always, towns from 1×, villages from 4.5× in a village round) and a collision grid so
+they never overlap. Colours are the `--app-map-*` variables in `theme.css`.
+Country names are the browser's own Slovenian ones (`Intl.DisplayNames`).
+
+### Map data
+
+Built once on the PC, committed, loaded by dynamic import when the tab first
+opens (its own chunk). The app makes no map requests at all.
+
+```bash
+npm run geo:build
+```
+
+`scripts/geo/build.ts` downloads into a temp cache and writes
+`src/renderer/src/geo/slovenia.json` and `world.json` (~0.7 and ~0.55 MB):
+
+| Layer | Source |
+|---|---|
+| Cities, towns, villages (`place=city/town/village`), main rivers, lakes | © OpenStreetMap contributors, via Overpass (ODbL) |
+| Slovenia's outline, 212 municipalities, the neighbouring countries | geoBoundaries (CC BY 4.0) |
+| World countries | Natural Earth 50m admin 0 (public domain) |
+
+Shapes are simplified (Douglas–Peucker, `scripts/geo/shapes.ts`, tested) and
+coordinates rounded. Overpass is often busy: the script tries three mirrors,
+three rounds a minute apart. Each village gets its municipality, shown as a
+hint when two places share a name. The credits are on the map itself.
+
+The regions (Gorenjska, Primorska, Notranjska, Osrednja Slovenija, Dolenjska,
+Bela krajina, Štajerska, Koroška, Prekmurje) are whole municipalities, listed
+in `REGIONS` in `build.ts` in geoBoundaries' own spelling (it lost č, š and
+ž); every one not listed is Štajerska's. Traditional borders cut through a few
+municipalities, so the lines are approximate. They are the edges two regions'
+municipalities share, joined into lines before simplifying
+(`borderLines`, `shapes.ts`, tested), so they meet exactly.
+
+## Brand
+
+Recognise brands. Pick the category (**Avtomobili** for now), the question —
+**Logo** (a logo) or **Avto** (a photo of one of its cars) — 5, 10 or 20 of
+them, and **Naključno** or **Ponovi zgrešene**. Each turn shows the image and
+four brand names; click one or press `1`–`4`, then **Naprej** or `Enter`.
+**Končaj** ends a round early, counting the questions answered.
+After each answer the right name, the car's model and the image's credit
+appear (the credit only then: a logo's author is often the brand itself). No
+AI anywhere.
+
+Rounds are picked exactly like GeoFind's, with the same `pickTargets`
+(`shared/geo.ts`); the three wrong names are drawn at random from the other
+brands (`shared/brand.ts`). Answers go to the `brand-history` document through
+`brand:history`, `brand:record` and `brand:reset`, keyed `logo:<brand>` and
+`car:<brand>:<n>`.
+
+### Images
+
+Built once on the PC, committed, never fetched by the app: CLAUDE.md allows it
+only its own cloud, so it can't link to images elsewhere.
+
+```bash
+npm run brand:build
+```
+
+`scripts/brand/build.ts` reads the hand-made list `scripts/brand/cars.json`
+(`{ id, name, logo: "File:….svg", photos: [{ file: "File:….jpg", model }] }`),
+asks the Wikimedia Commons API for each file's licence, and keeps a file only
+if Commons reports **public domain, CC0, CC BY or CC BY-SA**. It downloads
+Commons' own thumbnail (SVGs come rasterised), fits it with `@napi-rs/canvas`
+(logos into 256 px, photos into 640 px) and writes WebP to
+`src/renderer/src/brand/cars/` plus `cars.json`, the list the app reads. It
+prints the counts and every file it skipped, and why. Downloads are cached in
+the temp folder (`career-app-brand`).
+
+Brand logos are trademarks. The licence filter keeps only what Commons hosts
+as free — mostly simple emblems and wordmarks, so some logos spell out the
+answer, and detailed crests (Ferrari, Lamborghini, Porsche, Alfa Romeo) are
+wordmarks or badge photos instead. A brand with nothing free is left out. The
+set is ~6 MB: static assets of the Vite build, well inside the Workers free
+plan (20,000 files, 25 MiB each), and the same on Android's APK.
+
+The tab loads `cars.json` and the credits by dynamic import the first time it
+opens; the image URLs are plain strings in the bundle, so an image is read only
+when it is shown. Logos sit on the `--app-paper` tile, white in both themes,
+so dark logos stay visible in dark mode.
+
+### Attribution
+
+`src/renderer/src/brand/attribution.json` lists every image: the file, its
+Commons page, the author and the licence. The tab shows the line for the image
+on screen after each answer. The CC BY-SA photos stay under that licence.
+
+### Adding a category
+
+Write `scripts/brand/<category>.json` in the same shape, add the category to
+`BRAND_CATEGORIES` and `BRAND_CATEGORY_LABELS` in `shared/brand.ts`, and run
+`npm run brand:build`. The category control shows it; nothing else changes.
+For clothing the "Avto" question becomes a product photo, and those are rarely
+free on Commons, so expect that question to be thin.
+
+## Ptice in Rože
+
+Common Slovenian birds (43) and flowers (44), a tab each: a photo and four
+Slovene names, then the Latin name and the photo's credit. Count, Naključno /
+Ponovi zgrešene, `1`–`4`, `Enter`, **Končaj** — all as in Brand, because they
+*are* Brand: `ImageQuiz` in `tabs/BrandTab.tsx` takes the tab's categories,
+questions and texts, and a choice only shows when there is more than one.
+Each tab has its own round store (`useBirdStore`, `useFlowerStore` in
+`store/useBrandStore.ts`) and its own progress document (`bird-history`,
+`flower-history`), so forgetting one doesn't touch the others. All four quiz
+tabs' documents are one factory in the cloud, `core/history.ts`.
+
+The images are Brand categories `birds` and `flowers`. The lists,
+`scripts/brand/birds.json` and `flowers.json`, were made from Wikidata: each
+species' main image (P18) by its Latin name, and its Slovene label where that
+is the proper name ("plavica" and "marjetica" are kept as people say them).
+The Latin name rides in the `model` field. Build one category without
+touching the others' files and credits:
+
+```bash
+npm run brand:build -- birds flowers
+```
+
+## Meso
+
+The cuts of beef, pork and chicken. Pick the animal (**Govedo**, **Prašič**,
+**Piščanec** or **Vse**), the question — **SLO → ANG** (a Slovene name, pick
+the English), **ANG → SLO**, or **Na živali** (a cut lit on the animal, pick
+its Slovene name) — 5, 10 or 20, and **Naključno** or **Ponovi zgrešene**.
+The three wrong options are always cuts of the same animal. After each answer
+the drawing lights the cut and both names show; `1`–`4` answer, `Enter` moves
+on, **Končaj** ends early. No AI anywhere.
+
+The 31 cuts (12 beef, 12 pork, 7 chicken) are in `src/shared/meat.ts`, with
+the common names; butchers' names vary by region and shop, so add or rename
+there. Each cut's `id` is also its shape in `components/meat/AnimalDiagram.tsx`:
+a stylised butcher's chart, side on, head left, a polygon (or two: a shank is a
+front and a hind leg) per cut on a 380 × 250 grid. Parts that aren't cuts are
+drawn quieter. Answers go to the `meat-history` document through
+`meat:history`, `meat:record` and `meat:reset`, keyed
+`<question>:<animal>:<cut>`. Brand and Meso share one round store
+(`store/roundStore.ts`).
+
+## Focus timer
+
+The **Focus** item in the rail (on a phone: More → Focus, and a floating pill
+while one runs): a subject — the coming exams' first — and 25, 45 or 60
+minutes. The time left shows in the rail. A finished session is logged in the
+`focus` document; one stopped early logs the whole minutes it ran. The panel
+shows today's minutes and the week's per subject, and offers a 5-minute break.
+
+The running session is this device's (localStorage), so a restart picks it
+up. Its end is checked by an interval in the store, not by what is on screen,
+and the platform rings: a Windows notification timed in the main process
+(`main/focusAlarm.ts`, not throttled like a hidden window), an Android local
+notification, nothing in a browser.
 
 ## Window frame
 
@@ -1018,10 +1278,11 @@ anything else in the file.
 
 | Keys | Does |
 |---|---|
-| `Ctrl+1` … `Ctrl+6` | Interests, Daily, Explanation, Quiz, Matura, Notes (the rail shows each) |
+| `Ctrl+1` … `Ctrl+8` | Interests, Daily, Explanation, Quiz, Matura, Notes, GeoFind, Brand (the rail shows each) |
 | `Ctrl+S` / `Ctrl+N` / `Ctrl+F` / `Ctrl+E` | Notes: save now, new note, search, expanded view (`Esc` leaves it) |
 | `Ctrl+,` | Settings |
 | `1–4` / `A–D`, `Enter` / `→` | answer and continue, in the quiz |
+| `1–4`, `Enter` | answer and continue, in Brand |
 
 The Ctrl chords work from inside text fields, since they type nothing. They are
 matched on `event.code`, so the digits work on any keyboard layout.

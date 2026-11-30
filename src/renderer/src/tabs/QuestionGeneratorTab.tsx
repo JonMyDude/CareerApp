@@ -14,6 +14,7 @@ import { isActivatableButton, isTypingTarget } from '../lib/hotkeys'
 import { countMistakes, napak, odprtih, percent, useQuizStats } from '../lib/quizStats'
 import { useBoardStore } from '../store/useBoardStore'
 import { useCalculatorStore } from '../store/useCalculatorStore'
+import { useExamsStore } from '../store/useExamsStore'
 import { useNavStore } from '../store/useNavStore'
 import { useQuizStore } from '../store/useQuizStore'
 import { crossfade, popIn, slideAcross } from '../theme/motion'
@@ -114,6 +115,11 @@ export default function QuestionGeneratorTab(): React.JSX.Element {
   const subjectNow = mode === 'review' ? (questions[index] as ReviewQuestion | undefined)?.predmet : config?.predmet
   const calculator = status === 'playing' && subjectNow === 'Matematika'
 
+  // The exam calendar: on the setup screen, and what aims a round at a test.
+  useEffect(() => {
+    void useExamsStore.getState().load()
+  }, [])
+
   // Each round starts with clean blackboards; Matura's are left alone.
   useEffect(() => {
     useBoardStore.getState().startRound('quiz', round)
@@ -167,12 +173,17 @@ export default function QuestionGeneratorTab(): React.JSX.Element {
   )
   const right = results.filter((result) => result === true).length
   const wrong = results.filter((result) => result === false).length
-  const roundLabel = config ? `${config.predmet} · ${config.razred}` : undefined
+  const roundLabel = config
+    ? `${config.predmet} · ${config.razred}${config.fokus ? ' · za preverjanje' : ''}`
+    : undefined
 
   function renderScreen(): React.JSX.Element {
     if (status === 'setup') {
       return (
-        <QuizSetup onStart={(chosen) => void start(chosen)} onReview={(chosen) => void startReview(chosen)} />
+        <QuizSetup
+          onStart={(chosen, examFocus) => void start(chosen, examFocus)}
+          onReview={(chosen) => void startReview(chosen)}
+        />
       )
     }
 
@@ -379,6 +390,7 @@ export default function QuestionGeneratorTab(): React.JSX.Element {
               onChoose={answer}
               onNext={next}
               isLast={index + 1 === questions.length}
+              context={review ? `${review.predmet} · ${review.razred}` : roundLabel}
             />
           </motion.div>
         </AnimatePresence>

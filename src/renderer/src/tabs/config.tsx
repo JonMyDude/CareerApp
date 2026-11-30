@@ -1,8 +1,11 @@
-import { LuBookOpen, LuBrain, LuCalendarDays, LuGraduationCap, LuLightbulb, LuNotebookPen, LuSettings } from 'react-icons/lu'
+import { LuBeef, LuBird, LuBookOpen, LuBrain, LuCalendarDays, LuCar, LuFlower2, LuGraduationCap, LuLightbulb, LuMapPin, LuNotebookPen, LuSettings } from 'react-icons/lu'
 import type { TabId } from '../store/useNavStore'
 import InterestsTab from './InterestsTab'
+import BrandTab, { BirdsTab, FlowersTab } from './BrandTab'
+import MeatTab from './MeatTab'
 import DailySuggestionTab from './DailySuggestionTab'
 import ExplanationTab from './ExplanationTab'
+import GeoFindTab from './GeoFindTab'
 import MaturaTab from './MaturaTab'
 import NotesTab from './NotesTab'
 import QuestionGeneratorTab from './QuestionGeneratorTab'
@@ -26,7 +29,14 @@ export const TABS: TabDef[] = [
   { id: 'explain', label: 'Explanation', icon: <LuBookOpen />, Component: ExplanationTab, inMore: true },
   { id: 'questions', label: 'Quiz', icon: <LuBrain />, Component: QuestionGeneratorTab },
   { id: 'matura', label: 'Matura', icon: <LuGraduationCap />, Component: MaturaTab },
-  { id: 'notes', label: 'Notes', icon: <LuNotebookPen />, Component: NotesTab }
+  { id: 'notes', label: 'Notes', icon: <LuNotebookPen />, Component: NotesTab },
+  // In More on a phone: the bar keeps its five slots.
+  { id: 'geo', label: 'GeoFind', icon: <LuMapPin />, Component: GeoFindTab, inMore: true },
+  { id: 'brand', label: 'Brand', icon: <LuCar />, Component: BrandTab, inMore: true },
+  { id: 'meat', label: 'Meso', icon: <LuBeef />, Component: MeatTab, inMore: true },
+  // Ctrl+1–9 are taken: these two have no shortcut.
+  { id: 'birds', label: 'Ptice', icon: <LuBird />, Component: BirdsTab, inMore: true },
+  { id: 'flowers', label: 'Rože', icon: <LuFlower2 />, Component: FlowersTab, inMore: true }
 ]
 
 /** Opened from the gear at the bottom of the rail rather than from the tab list. */

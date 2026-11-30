@@ -6,6 +6,7 @@ import {
   MAX_NOTE_LENGTH,
   MAX_NOTES_BYTES,
   MAX_TITLE_LENGTH,
+  INBOX_TITLE,
   type AttachmentChunk,
   type Note,
   type NoteAttachment,
@@ -80,6 +81,31 @@ export function saveNote(id: unknown, input: NoteInput): Promise<Note> {
       Object.assign(note, { title, body, updatedAt: now })
     }
     if (input?.pinned !== undefined) note.pinned = input.pinned === true
+    await writeNotes(notes)
+    return note
+  })
+}
+
+/**
+ * Adds a block of Markdown to the end of a note: the given one, or (id null)
+ * the Inbox, made if there isn't one. Server-side, so it can't race an editor.
+ */
+export function appendToNote(id: unknown, markdown: unknown): Promise<Note> {
+  return queue(async () => {
+    const text = typeof markdown === 'string' ? markdown.trim() : ''
+    if (!text) throw new Error('Nothing to save.')
+    const notes = await readNotes()
+    let note = id === null ? notes.find((item) => item.title === INBOX_TITLE) : notes.find((item) => item.id === id)
+    if (id !== null && !note) throw new Error('That note no longer exists.')
+    const now = new Date().toISOString()
+    if (!note) {
+      note = { id: randomUUID(), title: INBOX_TITLE, body: '', pinned: false, createdAt: now, updatedAt: now }
+      notes.push(note)
+    }
+    const body = note.body.trimEnd()
+    const next = body ? `${body}\n\n${text}\n` : `${text}\n`
+    if (next.length > MAX_NOTE_LENGTH) throw new Error(`${note.title || 'That note'} is full. Pick another note.`)
+    Object.assign(note, { body: next, updatedAt: now })
     await writeNotes(notes)
     return note
   })

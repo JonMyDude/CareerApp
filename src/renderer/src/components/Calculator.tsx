@@ -53,11 +53,12 @@ function Caret(): React.JSX.Element {
   )
 }
 
-/** An empty group's box, waiting to be filled. */
-function Slot(): React.JSX.Element {
+/** An empty group's box, waiting to be filled. A click on it puts the cursor in it. */
+function Slot({ gap }: { gap: number }): React.JSX.Element {
   return (
     <Box
       as="span"
+      data-gap={`${gap},${gap}`}
       display="inline-block"
       w="0.62em"
       h="0.82em"
@@ -72,7 +73,16 @@ function Slot(): React.JSX.Element {
 }
 
 /** A radical: √ with an overline over what's under it. */
-function Radical({ index, children }: { index?: React.ReactNode; children: React.ReactNode }): React.JSX.Element {
+function Radical({
+  index,
+  gap,
+  children
+}: {
+  index?: React.ReactNode
+  /** The gaps either side of the √ sign, for clicks: "before,after". */
+  gap: string
+  children: React.ReactNode
+}): React.JSX.Element {
   return (
     <Box as="span" display="inline-flex" alignItems="flex-start" mx="0.04em">
       {index && (
@@ -80,7 +90,7 @@ function Radical({ index, children }: { index?: React.ReactNode; children: React
           {index}
         </Box>
       )}
-      <Box as="span" lineHeight="1.15">
+      <Box as="span" lineHeight="1.15" data-gap={gap}>
         √
       </Box>
       <Box as="span" lineHeight="1.15" borderTopWidth="0.07em" borderColor="currentColor" pt="0.05em" px="0.05em">
@@ -92,7 +102,7 @@ function Radical({ index, children }: { index?: React.ReactNode; children: React
 
 /**
  * Draws the tokens the way they'd be written: exponents raised, roots under a
- * radical, a dashed box for an empty group. The caret sits in the gap the
+ * radical, a logarithm's base lowered, a dashed box for an empty group. The caret sits in the gap the
  * cursor names, inside or outside a group.
  */
 function Expression({ expr, caret }: { expr: Expr; caret: boolean }): React.JSX.Element {
@@ -110,7 +120,7 @@ function Expression({ expr, caret }: { expr: Expr; caret: boolean }): React.JSX.
         const before = tokens[at - 1]
         const sign = token === '−' && (before === undefined || before === ',' || isOpener(before) || OPERATORS.has(before))
         out.push(
-          <Box as="span" key={at} mx={OPERATORS.has(token) && !sign ? '0.14em' : undefined}>
+          <Box as="span" key={at} mx={OPERATORS.has(token) && !sign ? '0.14em' : undefined} data-gap={`${at},${at + 1}`}>
             {token === '.' ? ',' : token}
           </Box>
         )
@@ -125,23 +135,41 @@ function Expression({ expr, caret }: { expr: Expr; caret: boolean }): React.JSX.
           </Box>
         )
       } else if (token === 'sqrt(') {
-        out.push(<Radical key={at}>{range(at + 1, end, true)}</Radical>)
+        out.push(
+          <Radical key={at} gap={`${at},${at + 1}`}>
+            {range(at + 1, end, true)}
+          </Radical>
+        )
       } else if (token === 'root(' && comma !== null) {
         out.push(
-          <Radical key={at} index={range(at + 1, comma, true)}>
+          <Radical key={at} gap={`${at},${at + 1}`} index={range(at + 1, comma, true)}>
             {range(comma + 1, end, true)}
           </Radical>
+        )
+      } else if (token === 'logb(' && comma !== null) {
+        out.push(
+          <Box as="span" key={at}>
+            <span data-gap={`${at},${at + 1}`}>log</span>
+            <Box as="span" display="inline-block" fontSize="0.62em" transform="translateY(0.35em)" mr="0.06em">
+              {range(at + 1, comma, true)}
+            </Box>
+            <span data-gap={`${comma},${comma + 1}`}>(</span>
+            {range(comma + 1, end, true)}
+            <span data-gap={`${end},${end + 1}`}>)</span>
+          </Box>
         )
       } else {
         out.push(
           <Box as="span" key={at}>
-            {FUNCTION_NAMES[token] ?? ''}({range(at + 1, end, true)})
+            <span data-gap={`${at},${at + 1}`}>{FUNCTION_NAMES[token] ?? ''}(</span>
+            {range(at + 1, end, true)}
+            <span data-gap={`${end},${end + 1}`}>)</span>
           </Box>
         )
       }
       at = end + 1
     }
-    if (inGroup && from === to) out.push(<Slot key="slot" />)
+    if (inGroup && from === to) out.push(<Slot key="slot" gap={from} />)
     return out
   }
 
@@ -162,6 +190,18 @@ function NumberText({ value }: { value: number }): React.JSX.Element {
   )
 }
 
+/**
+ * The gap a click in the display means: the left half of a character puts the
+ * cursor before it, the right half after it; anywhere else, at the end.
+ */
+function clickedGap(event: React.MouseEvent<HTMLElement>, length: number): number {
+  const piece = (event.target as HTMLElement).closest<HTMLElement>('[data-gap]')
+  if (!piece || !event.currentTarget.contains(piece)) return length
+  const [before, after] = (piece.dataset.gap ?? '').split(',').map(Number)
+  const rect = piece.getBoundingClientRect()
+  return event.clientX < rect.left + rect.width / 2 ? before : after
+}
+
 /** Worth a live answer: something more than a number on its own. */
 const calculates = (tokens: string[]): boolean =>
   tokens.some((token, at) => !(/^[\d.]$/.test(token) || (token === '−' && at === 0)))
@@ -170,6 +210,8 @@ function Display(): React.JSX.Element {
   const expr = useCalculatorStore((state) => state.expr)
   const result = useCalculatorStore((state) => state.result)
   const angle = useCalculatorStore((state) => state.angle)
+  const press = useCalculatorStore((state) => state.press)
+  const setCursor = useCalculatorStore((state) => state.setCursor)
   const line = useRef<HTMLDivElement>(null)
 
   const preview = useMemo(() => {
@@ -187,7 +229,38 @@ function Display(): React.JSX.Element {
   }, [expr])
 
   return (
-    <Box bg="app.surfaceSubtle" borderWidth="1px" borderColor="app.border" borderRadius="12px" px="3.5" py="2.5" mb="3">
+    <Box
+      position="relative"
+      bg="app.surfaceSubtle"
+      borderWidth="1px"
+      borderColor="app.border"
+      borderRadius="12px"
+      px="3.5"
+      py="2.5"
+      mb="3"
+    >
+      {(expr.tokens.length > 0 || result) && (
+        <Button
+          type="button"
+          aria-label="Počisti vse"
+          title="Počisti vse"
+          position="absolute"
+          top="1.5"
+          right="1.5"
+          h="26px"
+          minW="30px"
+          px="2"
+          fontSize="13px"
+          fontWeight="700"
+          {...iconButton}
+          // Like a key, it never takes focus, so Enter can't press it as well as "=".
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => press('clear')}
+          data-calc-clear
+        >
+          C
+        </Button>
+      )}
       <Box
         ref={line}
         overflowX="auto"
@@ -198,6 +271,10 @@ function Display(): React.JSX.Element {
         lineHeight="1.5"
         minH="39px"
         pt="1"
+        // Room for the clear button; the line scrolls under nothing.
+        pr="8"
+        cursor="text"
+        onClick={(event) => setCursor(clickedGap(event, expr.tokens.length))}
         color={result ? 'app.textMuted' : 'app.text'}
         css={{ scrollbarWidth: 'none' }}
         aria-live="off"
@@ -243,6 +320,8 @@ interface KeyDef {
   look: Look
   /** inv while it's on. */
   active?: boolean
+  /** Columns it takes, when more than one. */
+  span?: number
 }
 
 /** Every look is a theme colour with a darker 3px edge under it that presses in. */
@@ -269,6 +348,12 @@ const LOOKS = {
 
 const Sup = ({ children }: { children: React.ReactNode }): React.JSX.Element => (
   <Box as="sup" fontSize="0.6em" ml="0.05em">
+    {children}
+  </Box>
+)
+
+const Sub = ({ children }: { children: React.ReactNode }): React.JSX.Element => (
+  <Box as="sub" fontSize="0.6em" ml="0.05em">
     {children}
   </Box>
 )
@@ -304,7 +389,10 @@ const BASIC: KeyDef[] = [
   { key: '=', label: '=', name: 'Je enako', look: 'equals' }
 ]
 
-/** The two rows scientific mode adds on top. "inv" turns the functions into their inverses. */
+/**
+ * The two rows scientific mode adds on top, six keys wide (DEG/RAD takes two).
+ * "inv" turns the functions into their inverses.
+ */
 function scientificKeys(inverse: boolean, angle: Angle): KeyDef[] {
   return [
     { key: 'inv', label: 'inv', name: 'Inverzne funkcije', look: 'fn', active: inverse },
@@ -315,10 +403,12 @@ function scientificKeys(inverse: boolean, angle: Angle): KeyDef[] {
       key: 'angle',
       label: angle === 'deg' ? 'DEG' : 'RAD',
       name: angle === 'deg' ? 'Stopinje — preklopi na radiane' : 'Radiani — preklopi na stopinje',
-      look: 'fn'
+      look: 'fn',
+      span: 2
     },
     { key: 'ln(', label: inverse ? <>e<Sup>x</Sup></> : 'ln', name: inverse ? 'e na potenco' : 'Naravni logaritem', look: 'fn' },
     { key: 'log(', label: inverse ? <>10<Sup>x</Sup></> : 'log', name: inverse ? '10 na potenco' : 'Desetiški logaritem', look: 'fn' },
+    { key: 'logb(', label: <>log<Sub>■</Sub></>, name: 'Logaritem s poljubno osnovo', look: 'fn' },
     { key: 'π', label: 'π', name: 'Pi', look: 'fn' },
     { key: 'e', label: 'e', name: 'Eulerjevo število', look: 'fn' },
     { key: '!', label: 'n!', name: 'Fakulteta', look: 'fn' }
@@ -367,6 +457,7 @@ function Key({
       title={def.name}
       aria-pressed={def.active}
       h={height}
+      gridColumn={def.span ? `span ${def.span}` : undefined}
       minW="0"
       px="0"
       // x■ and ⁿ√ are two pieces each; the Button's own gap would split them.
@@ -473,7 +564,7 @@ function Panel({ onClose }: { onClose: () => void }): React.JSX.Element {
         <Display />
 
         {scientific && (
-          <Grid templateColumns="repeat(5, 1fr)" gap="1.5" mb="1.5">
+          <Grid templateColumns="repeat(6, 1fr)" gap="1.5" mb="1.5">
             {scientificKeys(inverse, angle).map((def) => (
               <Key key={def.key} def={def} height={{ base: '40px', md: '34px' }} onPress={onPress} />
             ))}

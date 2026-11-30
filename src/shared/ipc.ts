@@ -1,6 +1,9 @@
 import type {
   AttachmentChunk,
   DailyView,
+  Exam,
+  ExamInput,
+  FocusSummary,
   Interest,
   InterestInput,
   InterestPatch,
@@ -14,9 +17,13 @@ import type {
   ReviewQuestion,
   SettingsInfo,
   SettingsPatch,
-  UsageSummary
+  UsageSummary,
+  WritingFeedback
 } from './types'
-import type { MaturaAttempt, MaturaCatalog, MaturaHistory } from './matura'
+import type { BrandHistory } from './brand'
+import type { MeatHistory } from './meat'
+import type { GeoAttempt, GeoHistory } from './geo'
+import type { MaturaAttempt, MaturaCatalog, MaturaHistory, MaturaMock, MaturaMockInput } from './matura'
 
 /**
  * Channel names, in one place so the clients and the cloud cannot drift apart.
@@ -40,6 +47,28 @@ export const IPC = {
   questionsStats: 'questions:stats',
   questionsMistakes: 'questions:mistakes',
   usageGet: 'usage:get',
+  examsList: 'exams:list',
+  examsSave: 'exams:save',
+  examsRemove: 'exams:remove',
+  focusSummary: 'focus:summary',
+  geoHistory: 'geo:history',
+  geoRecord: 'geo:record',
+  geoReset: 'geo:reset',
+  brandHistory: 'brand:history',
+  brandRecord: 'brand:record',
+  brandReset: 'brand:reset',
+  birdHistory: 'bird:history',
+  birdRecord: 'bird:record',
+  birdReset: 'bird:reset',
+  flowerHistory: 'flower:history',
+  flowerRecord: 'flower:record',
+  flowerReset: 'flower:reset',
+  meatHistory: 'meat:history',
+  meatRecord: 'meat:record',
+  meatReset: 'meat:reset',
+  focusRecord: 'focus:record',
+  /** Desktop only: a notification when a focus session ends. */
+  focusAlarm: 'focus:alarm',
   notesList: 'notes:list',
   notesSave: 'notes:save',
   notesRemove: 'notes:remove',
@@ -47,6 +76,7 @@ export const IPC = {
   notesAttachChunk: 'notes:attach-chunk',
   notesAttachment: 'notes:attachment',
   notesDetach: 'notes:detach',
+  notesAppend: 'notes:append',
   /** Desktop only: files on this PC linked from notes, and saving an exported note. */
   filesRemember: 'files:remember',
   filesOpen: 'files:open',
@@ -59,6 +89,10 @@ export const IPC = {
   maturaHistory: 'matura:history',
   maturaRecord: 'matura:record',
   maturaReset: 'matura:reset',
+  maturaMocks: 'matura:mocks',
+  maturaRecordMock: 'matura:record-mock',
+  maturaHint: 'matura:hint',
+  maturaFeedback: 'matura:feedback',
   settingsGet: 'settings:get',
   settingsSetApiKey: 'settings:set-api-key',
   settingsUpdate: 'settings:update',
@@ -137,7 +171,53 @@ export function cloudMethods(call: Call) {
       /** One ATTACHMENT_CHUNK_BYTES piece of the file, base64. */
       attachChunk: (id: string, index: number, data: string) => call<void>(IPC.notesAttachChunk, id, index, data),
       attachment: (id: string, index: number) => call<AttachmentChunk>(IPC.notesAttachment, id, index),
-      detach: (id: string) => call<void>(IPC.notesDetach, id)
+      detach: (id: string) => call<void>(IPC.notesDetach, id),
+      /** Markdown added to the end of a note, or of the Inbox (id null), made if missing. */
+      append: (id: string | null, markdown: string) => call<Note>(IPC.notesAppend, id, markdown)
+    },
+    exams: {
+      /** Soonest first, past ones included. */
+      list: () => call<Exam[]>(IPC.examsList),
+      /** Adds when `id` is null, otherwise replaces that exam's details. */
+      save: (id: string | null, input: ExamInput) => call<Exam>(IPC.examsSave, id, input),
+      remove: (id: string) => call<void>(IPC.examsRemove, id)
+    },
+    geo: {
+      /** GeoFind's progress, per place id. */
+      history: () => call<GeoHistory>(IPC.geoHistory),
+      /** One answer; returns that place's updated record. */
+      record: (id: string, correct: boolean) => call<GeoAttempt>(IPC.geoRecord, id, correct),
+      reset: () => call<void>(IPC.geoReset)
+    },
+    brand: {
+      /** Brand's progress, per question id ("logo:audi", "car:audi:1"). */
+      history: () => call<BrandHistory>(IPC.brandHistory),
+      /** One answer; returns that question's updated record. */
+      record: (id: string, correct: boolean) => call<GeoAttempt>(IPC.brandRecord, id, correct),
+      reset: () => call<void>(IPC.brandReset)
+    },
+    /** Ptice and Rože: the same records as Brand's, in documents of their own. */
+    bird: {
+      history: () => call<BrandHistory>(IPC.birdHistory),
+      record: (id: string, correct: boolean) => call<GeoAttempt>(IPC.birdRecord, id, correct),
+      reset: () => call<void>(IPC.birdReset)
+    },
+    flower: {
+      history: () => call<BrandHistory>(IPC.flowerHistory),
+      record: (id: string, correct: boolean) => call<GeoAttempt>(IPC.flowerRecord, id, correct),
+      reset: () => call<void>(IPC.flowerReset)
+    },
+    meat: {
+      /** Meso's progress, per question id ("sl-en:cow:vrat"). */
+      history: () => call<MeatHistory>(IPC.meatHistory),
+      /** One answer; returns that question's updated record. */
+      record: (id: string, correct: boolean) => call<GeoAttempt>(IPC.meatRecord, id, correct),
+      reset: () => call<void>(IPC.meatReset)
+    },
+    focus: {
+      summary: () => call<FocusSummary>(IPC.focusSummary),
+      /** A finished session; returns the updated summary. */
+      record: (subject: string, minutes: number) => call<FocusSummary>(IPC.focusRecord, subject, minutes)
     },
     usage: {
       /** Token totals for today. Never an AI call. */
@@ -152,8 +232,15 @@ export function cloudMethods(call: Call) {
       /** Self-scored points for one task; returns its updated record. */
       record: (taskId: string, points: number, max: number) =>
         call<MaturaAttempt>(IPC.maturaRecord, taskId, points, max),
-      /** Forgets every score: the Napredek bars and "Ponovi zgrešene" start over. */
-      reset: () => call<void>(IPC.maturaReset)
+      /** Forgets every score and mock: the Napredek bars and "Ponovi zgrešene" start over. */
+      reset: () => call<void>(IPC.maturaReset),
+      /** Every mock exam handed in, oldest first. */
+      mocks: () => call<MaturaMock[]>(IPC.maturaMocks),
+      recordMock: (mock: MaturaMockInput) => call<MaturaMock>(IPC.maturaRecordMock, mock),
+      /** Hints 1…level (1–3) for a task, never its answer. An AI call the first time only. */
+      hint: (taskId: string, level: number) => call<string[]>(IPC.maturaHint, taskId, level),
+      /** An essay assessed against its task's criteria. An AI call the first time for each text. */
+      feedback: (taskId: string, text: string) => call<WritingFeedback>(IPC.maturaFeedback, taskId, text)
     },
     settings: {
       get: () => call<SettingsInfo>(IPC.settingsGet),

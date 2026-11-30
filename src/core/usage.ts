@@ -12,7 +12,8 @@ import { readSettings } from './settings'
  * for, not an estimate.
  */
 
-export type UsageFeature = 'daily' | 'quiz' | 'explain'
+/** `tutor`: Matura hints and writing feedback. */
+export type UsageFeature = 'daily' | 'quiz' | 'explain' | 'tutor'
 
 interface FeatureTotals {
   requests: number
@@ -112,7 +113,8 @@ export async function getUsage(): Promise<UsageSummary> {
     byFeature: {
       daily: day.features.daily?.total ?? 0,
       quiz: day.features.quiz?.total ?? 0,
-      explain: day.features.explain?.total ?? 0
+      explain: day.features.explain?.total ?? 0,
+      tutor: day.features.tutor?.total ?? 0
     },
     // Google exposes no per-key quota endpoint, so a "% used" bar is only
     // meaningful against a budget the user sets themselves, in Settings.

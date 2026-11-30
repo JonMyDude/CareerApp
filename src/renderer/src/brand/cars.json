@@ -1,0 +1,887 @@
+{
+ "brands": [
+  {
+   "id": "volkswagen",
+   "name": "Volkswagen",
+   "photos": [
+    {
+     "src": "volkswagen-1.webp",
+     "model": "Volkswagen Golf"
+    },
+    {
+     "src": "volkswagen-2.webp",
+     "model": "Volkswagen Polo"
+    }
+   ],
+   "logo": "volkswagen-logo.webp"
+  },
+  {
+   "id": "audi",
+   "name": "Audi",
+   "photos": [
+    {
+     "src": "audi-1.webp",
+     "model": "Audi A4"
+    },
+    {
+     "src": "audi-2.webp",
+     "model": "Audi A3"
+    }
+   ],
+   "logo": "audi-logo.webp"
+  },
+  {
+   "id": "bmw",
+   "name": "BMW",
+   "photos": [
+    {
+     "src": "bmw-1.webp",
+     "model": "BMW 3 Series"
+    },
+    {
+     "src": "bmw-2.webp",
+     "model": "BMW X5"
+    }
+   ],
+   "logo": "bmw-logo.webp"
+  },
+  {
+   "id": "mercedes",
+   "name": "Mercedes-Benz",
+   "photos": [
+    {
+     "src": "mercedes-1.webp",
+     "model": "Mercedes-Benz C-Class"
+    },
+    {
+     "src": "mercedes-2.webp",
+     "model": "Mercedes-Benz G-Class"
+    }
+   ],
+   "logo": "mercedes-logo.webp"
+  },
+  {
+   "id": "opel",
+   "name": "Opel",
+   "photos": [
+    {
+     "src": "opel-1.webp",
+     "model": "Opel Corsa"
+    },
+    {
+     "src": "opel-2.webp",
+     "model": "Opel Astra"
+    }
+   ],
+   "logo": "opel-logo.webp"
+  },
+  {
+   "id": "porsche",
+   "name": "Porsche",
+   "photos": [
+    {
+     "src": "porsche-1.webp",
+     "model": "Porsche 911"
+    },
+    {
+     "src": "porsche-2.webp",
+     "model": "Porsche Cayenne"
+    }
+   ],
+   "logo": "porsche-logo.webp"
+  },
+  {
+   "id": "skoda",
+   "name": "Škoda",
+   "photos": [
+    {
+     "src": "skoda-1.webp",
+     "model": "Škoda Octavia"
+    },
+    {
+     "src": "skoda-2.webp",
+     "model": "Škoda Fabia"
+    }
+   ],
+   "logo": "skoda-logo.webp"
+  },
+  {
+   "id": "seat",
+   "name": "SEAT",
+   "photos": [
+    {
+     "src": "seat-1.webp",
+     "model": "SEAT Ibiza"
+    },
+    {
+     "src": "seat-2.webp",
+     "model": "SEAT León"
+    }
+   ],
+   "logo": "seat-logo.webp"
+  },
+  {
+   "id": "cupra",
+   "name": "Cupra",
+   "photos": [
+    {
+     "src": "cupra-1.webp",
+     "model": "Cupra Formentor"
+    },
+    {
+     "src": "cupra-2.webp",
+     "model": "Cupra Born"
+    }
+   ],
+   "logo": "cupra-logo.webp"
+  },
+  {
+   "id": "renault",
+   "name": "Renault",
+   "photos": [
+    {
+     "src": "renault-1.webp",
+     "model": "Renault Clio"
+    },
+    {
+     "src": "renault-2.webp",
+     "model": "Renault Mégane"
+    }
+   ],
+   "logo": "renault-logo.webp"
+  },
+  {
+   "id": "peugeot",
+   "name": "Peugeot",
+   "photos": [
+    {
+     "src": "peugeot-1.webp",
+     "model": "Peugeot 208"
+    },
+    {
+     "src": "peugeot-2.webp",
+     "model": "Peugeot 3008"
+    }
+   ],
+   "logo": "peugeot-logo.webp"
+  },
+  {
+   "id": "citroen",
+   "name": "Citroën",
+   "photos": [
+    {
+     "src": "citroen-1.webp",
+     "model": "Citroën C3"
+    },
+    {
+     "src": "citroen-2.webp",
+     "model": "Citroën 2CV"
+    }
+   ],
+   "logo": "citroen-logo.webp"
+  },
+  {
+   "id": "dacia",
+   "name": "Dacia",
+   "photos": [
+    {
+     "src": "dacia-1.webp",
+     "model": "Dacia Logan"
+    },
+    {
+     "src": "dacia-2.webp",
+     "model": "Dacia Spring"
+    }
+   ],
+   "logo": "dacia-logo.webp"
+  },
+  {
+   "id": "ds",
+   "name": "DS",
+   "photos": [
+    {
+     "src": "ds-1.webp",
+     "model": "DS 7 Crossback"
+    },
+    {
+     "src": "ds-2.webp",
+     "model": "DS 3 Crossback"
+    }
+   ],
+   "logo": "ds-logo.webp"
+  },
+  {
+   "id": "fiat",
+   "name": "Fiat",
+   "photos": [
+    {
+     "src": "fiat-1.webp",
+     "model": "Fiat 500"
+    },
+    {
+     "src": "fiat-2.webp",
+     "model": "Fiat Tipo"
+    }
+   ],
+   "logo": "fiat-logo.webp"
+  },
+  {
+   "id": "alfa-romeo",
+   "name": "Alfa Romeo",
+   "photos": [
+    {
+     "src": "alfa-romeo-1.webp",
+     "model": "Alfa Romeo Giulia"
+    },
+    {
+     "src": "alfa-romeo-2.webp",
+     "model": "Alfa Romeo Stelvio"
+    }
+   ],
+   "logo": "alfa-romeo-logo.webp"
+  },
+  {
+   "id": "lancia",
+   "name": "Lancia",
+   "photos": [
+    {
+     "src": "lancia-1.webp",
+     "model": "Lancia Ypsilon"
+    },
+    {
+     "src": "lancia-2.webp",
+     "model": "Lancia Delta"
+    }
+   ],
+   "logo": "lancia-logo.webp"
+  },
+  {
+   "id": "ferrari",
+   "name": "Ferrari",
+   "photos": [
+    {
+     "src": "ferrari-1.webp",
+     "model": "Ferrari 488"
+    },
+    {
+     "src": "ferrari-2.webp",
+     "model": "Ferrari F40"
+    }
+   ],
+   "logo": "ferrari-logo.webp"
+  },
+  {
+   "id": "lamborghini",
+   "name": "Lamborghini",
+   "photos": [
+    {
+     "src": "lamborghini-1.webp",
+     "model": "Lamborghini Aventador"
+    },
+    {
+     "src": "lamborghini-2.webp",
+     "model": "Lamborghini Urus"
+    }
+   ],
+   "logo": "lamborghini-logo.webp"
+  },
+  {
+   "id": "maserati",
+   "name": "Maserati",
+   "photos": [
+    {
+     "src": "maserati-1.webp",
+     "model": "Maserati Ghibli"
+    },
+    {
+     "src": "maserati-2.webp",
+     "model": "Maserati Levante"
+    }
+   ],
+   "logo": "maserati-logo.webp"
+  },
+  {
+   "id": "abarth",
+   "name": "Abarth",
+   "photos": [
+    {
+     "src": "abarth-1.webp",
+     "model": "Abarth 595"
+    },
+    {
+     "src": "abarth-2.webp",
+     "model": "Abarth 124 Spider"
+    }
+   ],
+   "logo": "abarth-logo.webp"
+  },
+  {
+   "id": "toyota",
+   "name": "Toyota",
+   "photos": [
+    {
+     "src": "toyota-1.webp",
+     "model": "Toyota Corolla"
+    },
+    {
+     "src": "toyota-2.webp",
+     "model": "Toyota RAV4"
+    }
+   ],
+   "logo": "toyota-logo.webp"
+  },
+  {
+   "id": "lexus",
+   "name": "Lexus",
+   "photos": [
+    {
+     "src": "lexus-1.webp",
+     "model": "Lexus RX"
+    },
+    {
+     "src": "lexus-2.webp",
+     "model": "Lexus IS"
+    }
+   ],
+   "logo": "lexus-logo.webp"
+  },
+  {
+   "id": "honda",
+   "name": "Honda",
+   "photos": [
+    {
+     "src": "honda-1.webp",
+     "model": "Honda Civic"
+    },
+    {
+     "src": "honda-2.webp",
+     "model": "Honda CR-V"
+    }
+   ],
+   "logo": "honda-logo.webp"
+  },
+  {
+   "id": "mazda",
+   "name": "Mazda",
+   "photos": [
+    {
+     "src": "mazda-1.webp",
+     "model": "Mazda MX-5"
+    },
+    {
+     "src": "mazda-2.webp",
+     "model": "Mazda CX-5"
+    }
+   ],
+   "logo": "mazda-logo.webp"
+  },
+  {
+   "id": "nissan",
+   "name": "Nissan",
+   "photos": [
+    {
+     "src": "nissan-1.webp",
+     "model": "Nissan Qashqai"
+    },
+    {
+     "src": "nissan-2.webp",
+     "model": "Nissan Micra"
+    }
+   ],
+   "logo": "nissan-logo.webp"
+  },
+  {
+   "id": "mitsubishi",
+   "name": "Mitsubishi",
+   "photos": [
+    {
+     "src": "mitsubishi-1.webp",
+     "model": "Mitsubishi Outlander"
+    },
+    {
+     "src": "mitsubishi-2.webp",
+     "model": "Mitsubishi Lancer Evolution"
+    }
+   ],
+   "logo": "mitsubishi-logo.webp"
+  },
+  {
+   "id": "subaru",
+   "name": "Subaru",
+   "photos": [
+    {
+     "src": "subaru-1.webp",
+     "model": "Subaru Impreza"
+    },
+    {
+     "src": "subaru-2.webp",
+     "model": "Subaru Forester"
+    }
+   ],
+   "logo": "subaru-logo.webp"
+  },
+  {
+   "id": "suzuki",
+   "name": "Suzuki",
+   "photos": [
+    {
+     "src": "suzuki-1.webp",
+     "model": "Suzuki Swift"
+    },
+    {
+     "src": "suzuki-2.webp",
+     "model": "Suzuki Vitara"
+    }
+   ],
+   "logo": "suzuki-logo.webp"
+  },
+  {
+   "id": "hyundai",
+   "name": "Hyundai",
+   "photos": [
+    {
+     "src": "hyundai-1.webp",
+     "model": "Hyundai i30"
+    },
+    {
+     "src": "hyundai-2.webp",
+     "model": "Hyundai Tucson"
+    }
+   ],
+   "logo": "hyundai-logo.webp"
+  },
+  {
+   "id": "kia",
+   "name": "Kia",
+   "photos": [
+    {
+     "src": "kia-1.webp",
+     "model": "Kia Sportage"
+    },
+    {
+     "src": "kia-2.webp",
+     "model": "Kia Rio"
+    }
+   ],
+   "logo": "kia-logo.webp"
+  },
+  {
+   "id": "ford",
+   "name": "Ford",
+   "photos": [
+    {
+     "src": "ford-1.webp",
+     "model": "Ford Focus"
+    },
+    {
+     "src": "ford-2.webp",
+     "model": "Ford Fiesta"
+    }
+   ],
+   "logo": "ford-logo.webp"
+  },
+  {
+   "id": "chevrolet",
+   "name": "Chevrolet",
+   "photos": [
+    {
+     "src": "chevrolet-1.webp",
+     "model": "Chevrolet Camaro"
+    },
+    {
+     "src": "chevrolet-2.webp",
+     "model": "Chevrolet Corvette"
+    }
+   ],
+   "logo": "chevrolet-logo.webp"
+  },
+  {
+   "id": "jeep",
+   "name": "Jeep",
+   "photos": [
+    {
+     "src": "jeep-1.webp",
+     "model": "Jeep Wrangler"
+    },
+    {
+     "src": "jeep-2.webp",
+     "model": "Jeep Renegade"
+    }
+   ],
+   "logo": "jeep-logo.webp"
+  },
+  {
+   "id": "dodge",
+   "name": "Dodge",
+   "photos": [
+    {
+     "src": "dodge-1.webp",
+     "model": "Dodge Challenger"
+    },
+    {
+     "src": "dodge-2.webp",
+     "model": "Dodge Charger"
+    }
+   ],
+   "logo": "dodge-logo.webp"
+  },
+  {
+   "id": "cadillac",
+   "name": "Cadillac",
+   "photos": [
+    {
+     "src": "cadillac-1.webp",
+     "model": "Cadillac Escalade"
+    },
+    {
+     "src": "cadillac-2.webp",
+     "model": "Cadillac CTS"
+    }
+   ],
+   "logo": "cadillac-logo.webp"
+  },
+  {
+   "id": "tesla",
+   "name": "Tesla",
+   "photos": [
+    {
+     "src": "tesla-1.webp",
+     "model": "Tesla Model 3"
+    },
+    {
+     "src": "tesla-2.webp",
+     "model": "Tesla Model Y"
+    }
+   ],
+   "logo": "tesla-logo.webp"
+  },
+  {
+   "id": "volvo",
+   "name": "Volvo",
+   "photos": [
+    {
+     "src": "volvo-1.webp",
+     "model": "Volvo XC90"
+    },
+    {
+     "src": "volvo-2.webp",
+     "model": "Volvo XC60"
+    }
+   ],
+   "logo": "volvo-logo.webp"
+  },
+  {
+   "id": "polestar",
+   "name": "Polestar",
+   "photos": [
+    {
+     "src": "polestar-1.webp",
+     "model": "Polestar 2"
+    },
+    {
+     "src": "polestar-2.webp",
+     "model": "Polestar 1"
+    }
+   ],
+   "logo": "polestar-logo.webp"
+  },
+  {
+   "id": "saab",
+   "name": "Saab",
+   "photos": [
+    {
+     "src": "saab-2.webp",
+     "model": "Saab 900"
+    }
+   ],
+   "logo": "saab-logo.webp"
+  },
+  {
+   "id": "mini",
+   "name": "Mini",
+   "photos": [
+    {
+     "src": "mini-1.webp",
+     "model": "Mini Hatch"
+    },
+    {
+     "src": "mini-2.webp",
+     "model": "Mini Countryman"
+    }
+   ],
+   "logo": "mini-logo.webp"
+  },
+  {
+   "id": "smart",
+   "name": "Smart",
+   "photos": [
+    {
+     "src": "smart-1.webp",
+     "model": "Smart Fortwo"
+    },
+    {
+     "src": "smart-2.webp",
+     "model": "Smart #1"
+    }
+   ],
+   "logo": "smart-logo.webp"
+  },
+  {
+   "id": "land-rover",
+   "name": "Land Rover",
+   "photos": [
+    {
+     "src": "land-rover-1.webp",
+     "model": "Range Rover"
+    }
+   ],
+   "logo": "land-rover-logo.webp"
+  },
+  {
+   "id": "jaguar",
+   "name": "Jaguar",
+   "photos": [
+    {
+     "src": "jaguar-1.webp",
+     "model": "Jaguar E-Type"
+    },
+    {
+     "src": "jaguar-2.webp",
+     "model": "Jaguar F-Pace"
+    }
+   ],
+   "logo": "jaguar-logo.webp"
+  },
+  {
+   "id": "bentley",
+   "name": "Bentley",
+   "photos": [
+    {
+     "src": "bentley-1.webp",
+     "model": "Bentley Continental GT"
+    },
+    {
+     "src": "bentley-2.webp",
+     "model": "Bentley Bentayga"
+    }
+   ],
+   "logo": "bentley-logo.webp"
+  },
+  {
+   "id": "rolls-royce",
+   "name": "Rolls-Royce",
+   "photos": [
+    {
+     "src": "rolls-royce-1.webp",
+     "model": "Rolls-Royce Phantom"
+    },
+    {
+     "src": "rolls-royce-2.webp",
+     "model": "Rolls-Royce Ghost"
+    }
+   ],
+   "logo": "rolls-royce-logo.webp"
+  },
+  {
+   "id": "aston-martin",
+   "name": "Aston Martin",
+   "photos": [
+    {
+     "src": "aston-martin-1.webp",
+     "model": "Aston Martin DB11"
+    },
+    {
+     "src": "aston-martin-2.webp",
+     "model": "Aston Martin Vantage"
+    }
+   ],
+   "logo": "aston-martin-logo.webp"
+  },
+  {
+   "id": "mclaren",
+   "name": "McLaren",
+   "photos": [
+    {
+     "src": "mclaren-1.webp",
+     "model": "McLaren 570S"
+    },
+    {
+     "src": "mclaren-2.webp",
+     "model": "McLaren P1"
+    }
+   ],
+   "logo": "mclaren-logo.webp"
+  },
+  {
+   "id": "lotus",
+   "name": "Lotus",
+   "photos": [
+    {
+     "src": "lotus-1.webp",
+     "model": "Lotus Elise"
+    },
+    {
+     "src": "lotus-2.webp",
+     "model": "Lotus Evora"
+    }
+   ]
+  },
+  {
+   "id": "bugatti",
+   "name": "Bugatti",
+   "photos": [
+    {
+     "src": "bugatti-1.webp",
+     "model": "Bugatti Veyron"
+    },
+    {
+     "src": "bugatti-2.webp",
+     "model": "Bugatti Divo"
+    }
+   ],
+   "logo": "bugatti-logo.webp"
+  },
+  {
+   "id": "alpine",
+   "name": "Alpine",
+   "photos": [
+    {
+     "src": "alpine-1.webp",
+     "model": "Alpine A110"
+    },
+    {
+     "src": "alpine-2.webp",
+     "model": "Alpine A310"
+    }
+   ],
+   "logo": "alpine-logo.webp"
+  },
+  {
+   "id": "lada",
+   "name": "Lada",
+   "photos": [
+    {
+     "src": "lada-1.webp",
+     "model": "Lada Niva"
+    },
+    {
+     "src": "lada-2.webp",
+     "model": "Lada Riva"
+    }
+   ],
+   "logo": "lada-logo.webp"
+  },
+  {
+   "id": "mg",
+   "name": "MG",
+   "photos": [
+    {
+     "src": "mg-1.webp",
+     "model": "MG ZS"
+    }
+   ],
+   "logo": "mg-logo.webp"
+  },
+  {
+   "id": "byd",
+   "name": "BYD",
+   "photos": [
+    {
+     "src": "byd-1.webp",
+     "model": "BYD Atto 3"
+    },
+    {
+     "src": "byd-2.webp",
+     "model": "BYD Seal"
+    }
+   ],
+   "logo": "byd-logo.webp"
+  },
+  {
+   "id": "infiniti",
+   "name": "Infiniti",
+   "photos": [
+    {
+     "src": "infiniti-1.webp",
+     "model": "Infiniti Q50"
+    },
+    {
+     "src": "infiniti-2.webp",
+     "model": "Infiniti QX70"
+    }
+   ],
+   "logo": "infiniti-logo.webp"
+  },
+  {
+   "id": "genesis",
+   "name": "Genesis",
+   "photos": [
+    {
+     "src": "genesis-1.webp",
+     "model": "Genesis G80"
+    },
+    {
+     "src": "genesis-2.webp",
+     "model": "Genesis GV80"
+    }
+   ],
+   "logo": "genesis-logo.webp"
+  },
+  {
+   "id": "ssangyong",
+   "name": "SsangYong",
+   "photos": [
+    {
+     "src": "ssangyong-1.webp",
+     "model": "SsangYong Korando"
+    },
+    {
+     "src": "ssangyong-2.webp",
+     "model": "SsangYong Rexton"
+    }
+   ],
+   "logo": "ssangyong-logo.webp"
+  },
+  {
+   "id": "daihatsu",
+   "name": "Daihatsu",
+   "photos": [
+    {
+     "src": "daihatsu-1.webp",
+     "model": "Daihatsu Copen"
+    }
+   ],
+   "logo": "daihatsu-logo.webp"
+  },
+  {
+   "id": "chrysler",
+   "name": "Chrysler",
+   "photos": [
+    {
+     "src": "chrysler-1.webp",
+     "model": "Chrysler 300"
+    },
+    {
+     "src": "chrysler-2.webp",
+     "model": "Chrysler PT Cruiser"
+    }
+   ],
+   "logo": "chrysler-logo.webp"
+  },
+  {
+   "id": "isuzu",
+   "name": "Isuzu",
+   "photos": [
+    {
+     "src": "isuzu-1.webp",
+     "model": "Isuzu D-Max"
+    },
+    {
+     "src": "isuzu-2.webp",
+     "model": "Isuzu Trooper"
+    }
+   ],
+   "logo": "isuzu-logo.webp"
+  }
+ ]
+}

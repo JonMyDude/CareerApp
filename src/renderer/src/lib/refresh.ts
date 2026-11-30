@@ -1,4 +1,5 @@
 import { useDailyStore } from '../store/useDailyStore'
+import { useExamsStore } from '../store/useExamsStore'
 import { useInterestsStore } from '../store/useInterestsStore'
 import { useNotesStore } from '../store/useNotesStore'
 import { useSettingsStore } from '../store/useSettingsStore'
@@ -21,6 +22,7 @@ export async function refreshAll(retry = false): Promise<void> {
     retry && (daily.status === 'error' || !daily.loadedDay) ? daily.load() : daily.refresh(),
     retry && interests.status !== 'ready' ? interests.load() : interests.refresh(),
     retry && notes.status !== 'ready' ? notes.load() : notes.refresh(),
+    useExamsStore.getState().refresh(),
     useUsageStore.getState().refresh(),
     retry ? useSettingsStore.getState().load() : undefined
   ])

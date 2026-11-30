@@ -35,7 +35,7 @@ export default function ResetMaturaProgress(): React.JSX.Element {
       {confirming ? (
         <Flex align="center" gap="2" wrap="wrap">
           <Text fontSize="13px" color="app.textMuted">
-            Izbrišem vse točke? Tega ni mogoče razveljaviti.
+            Izbrišem vse točke in poskusne mature? Tega ni mogoče razveljaviti.
           </Text>
           <Button
             h="32px"

@@ -120,6 +120,9 @@ async function cancelBetween(first: number, last: number): Promise<void> {
   if (mine.length > 0) await LocalNotifications.cancel({ notifications: mine.map(({ id }) => ({ id })) })
 }
 
+/** The focus timer's end; clear of the daily reminder ids (1–14, 999) and the quiz nudges. */
+const FOCUS_ALARM_ID = 960
+
 /** How many days ahead reminders are set; every visit to the app renews them. */
 const DAYS_AHEAD = 14
 const WAITING = { title: 'Your daily suggestion is waiting', body: 'Open Career App to see what to try today.' }
@@ -300,6 +303,14 @@ export const androidApi: AppApi = {
       await Share.share({ title: fileName, files: [uri] })
       return { saved: true, fileName }
     }
+  },
+  // Scheduled with Android, so it rings even with the app in the background.
+  alarm: async (at, title, body) => {
+    await LocalNotifications.cancel({ notifications: [{ id: FOCUS_ALARM_ID }] }).catch(() => {})
+    if (at === null || at <= Date.now() || !(await allowNotifications())) return
+    await LocalNotifications.schedule({
+      notifications: [{ id: FOCUS_ALARM_ID, title, body, schedule: { at: new Date(at), allowWhileIdle: true } }]
+    })
   },
   reminder: {
     // Today's reminder as it would look, right now. Never generates.

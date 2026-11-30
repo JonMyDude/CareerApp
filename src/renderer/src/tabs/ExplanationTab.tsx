@@ -6,6 +6,7 @@ import type { DailyEntry, Explanation } from '@shared/types'
 import ErrorBanner from '../components/ErrorBanner'
 import InlineCode from '../components/InlineCode'
 import Page, { SectionTitle } from '../components/Page'
+import SaveToNote from '../components/SaveToNote'
 import { localDay } from '../lib/dates'
 import { useDailyStore } from '../store/useDailyStore'
 import { findEntry, useExplainStore } from '../store/useExplainStore'
@@ -342,6 +343,22 @@ export default function ExplanationTab(): React.JSX.Element {
                   finished={entry.done}
                   onFinish={() => void setDone(entry.id, true)}
                 />
+                <Flex mt="3" justify="flex-end">
+                  <SaveToNote
+                    key={entry.id}
+                    markdown={() =>
+                      [
+                        `### ${entry.interestTitle}`,
+                        entry.suggestion ?? '',
+                        explanation.steps.map((step, index) => `${index + 1}. ${step}`).join('\n'),
+                        explanation.concepts.length > 0 ? '**Key concepts**' : '',
+                        explanation.concepts.map((concept) => `- **${concept.term}**: ${concept.definition}`).join('\n')
+                      ]
+                        .filter(Boolean)
+                        .join('\n\n')
+                    }
+                  />
+                </Flex>
               </motion.div>
             )}
           </motion.div>

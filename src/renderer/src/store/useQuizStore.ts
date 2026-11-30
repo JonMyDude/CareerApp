@@ -1,9 +1,12 @@
 import { create } from 'zustand'
-import { RANDOM, resolveSelection } from '@shared/curriculum'
+import { RANDOM, RAZREDI, resolveSelection, subjectsFor } from '@shared/curriculum'
+import { todayKey } from '@shared/date'
+import { daysUntil, focusExam } from '@shared/exams'
 import { QUIZ_SIZE } from '@shared/quizReminders'
-import type { QuestionRequest, QuizAnswerMeta, QuizQuestion, ReviewQuestion } from '@shared/types'
+import type { Exam, QuestionRequest, QuizAnswerMeta, QuizQuestion, ReviewQuestion } from '@shared/types'
 import { ipcErrorMessage } from './ipcError'
 import { loadQuizSelection } from './quizPrefs'
+import { useExamsStore } from './useExamsStore'
 import { refreshUsage } from './useUsageStore'
 
 /**
@@ -66,8 +69,12 @@ interface QuizState {
   continuedOnce: boolean
   /** Counts rounds, so a new one gets clean blackboards (useBoardStore). */
   round: number
+  /** Rounds aim at the subject's next exam when it says what it covers. Off: as before exams existed. */
+  examFocus: boolean
 
-  start: (selection: QuestionRequest) => Promise<void>
+  start: (selection: QuestionRequest, examFocus?: boolean) => Promise<void>
+  /** A round for one exam from the calendar, with the setup's difficulty and length. */
+  practise: (exam: Exam) => Promise<void>
   /**
    * Android's quiz nudge: a 5-question round with the last setup, random where
    * there is none. Never interrupts a round, and leaves the saved setup alone.
@@ -83,10 +90,27 @@ interface QuizState {
   endRound: () => void
 }
 
-/** A concrete request for this round, drawing fresh values if RANDOM was picked. */
-function resolveRequest(selection: QuestionRequest): QuestionRequest {
+/**
+ * A concrete request for this round, drawing fresh values if RANDOM was picked.
+ * With exam focus on, the drawn subject's next exam (if it says what it
+ * covers) narrows the questions to that; otherwise nothing changes.
+ */
+function resolveRequest(selection: QuestionRequest, examFocus: boolean): QuestionRequest {
   const { razred, predmet } = resolveSelection(selection.razred, selection.predmet)
-  return { razred, predmet, tezavnost: selection.tezavnost, stevilo: selection.stevilo }
+  const exam = examFocus ? focusExam(useExamsStore.getState().exams, predmet, todayKey()) : undefined
+  return {
+    razred,
+    predmet,
+    tezavnost: selection.tezavnost,
+    stevilo: selection.stevilo,
+    ...(exam ? { fokus: exam.opis } : {})
+  }
+}
+
+/** The exam's class if it has one, the setup's if that teaches the subject, any that does otherwise. */
+function classFor(exam: Exam, saved: string): string {
+  if (exam.razred) return exam.razred
+  return RAZREDI.includes(saved) && subjectsFor(saved).includes(exam.predmet) ? saved : RANDOM
 }
 
 function sameSelection(a: QuestionRequest, b: QuestionRequest): boolean {
@@ -125,8 +149,14 @@ export const useQuizStore = create<QuizState>((set, get) => {
    */
   async function play(selection: QuestionRequest, extra: Partial<QuizState>): Promise<void> {
     const { prefetched } = get()
-    const ready = prefetched && prefetched.questions.length > 0 && sameSelection(prefetched.selection, selection)
-    const config = ready ? prefetched.config : resolveRequest(selection)
+    const examFocus = extra.examFocus ?? get().examFocus
+    // A batch bought with a different focus would be off-topic.
+    const ready =
+      prefetched &&
+      prefetched.questions.length > 0 &&
+      sameSelection(prefetched.selection, selection) &&
+      prefetched.config.fokus === resolveRequest(prefetched.config, examFocus).fokus
+    const config = ready ? prefetched.config : resolveRequest(selection, examFocus)
     set({
       ...extra,
       round: get().round + 1,
@@ -165,18 +195,33 @@ export const useQuizStore = create<QuizState>((set, get) => {
     prefetching: false,
     continuedOnce: false,
     round: 0,
+    examFocus: true,
 
-    start: (selection) => play(selection, {}),
+    start: (selection, examFocus = true) => play(selection, { examFocus }),
+
+    practise: async (exam) => {
+      const saved = loadQuizSelection()
+      await play(
+        { razred: classFor(exam, saved.razred), predmet: exam.predmet, tezavnost: saved.tezavnost, stevilo: saved.stevilo },
+        { examFocus: true }
+      )
+    },
 
     startQuick: async () => {
       const { status } = get()
       if (status === 'loading' || status === 'playing') return
       const saved = loadQuizSelection()
-      // '' is "not picked yet", which resolveSelection can't draw from.
-      await play(
-        { ...saved, razred: saved.razred || RANDOM, predmet: saved.predmet || RANDOM, stevilo: QUIZ_SIZE },
-        {}
-      )
+      // A test this week comes first: the nudge's five questions practise for it.
+      const today = todayKey()
+      const soon = useExamsStore.getState().exams.find((exam) => {
+        const days = daysUntil(exam.date, today)
+        return exam.opis.trim() !== '' && days >= 0 && days <= 7
+      })
+      const selection = soon
+        ? { razred: classFor(soon, saved.razred), predmet: soon.predmet, tezavnost: saved.tezavnost, stevilo: QUIZ_SIZE }
+        : // '' is "not picked yet", which resolveSelection can't draw from.
+          { ...saved, razred: saved.razred || RANDOM, predmet: saved.predmet || RANDOM, stevilo: QUIZ_SIZE }
+      await play(selection, { examFocus: true })
     },
 
     answer: (choice) => {
@@ -199,7 +244,7 @@ export const useQuizStore = create<QuizState>((set, get) => {
       const remaining = questions.length - (index + 1)
       if (remaining > PREFETCH_REMAINING) return
 
-      const nextConfig = resolveRequest(selection)
+      const nextConfig = resolveRequest(selection, get().examFocus)
       set({ prefetching: true })
       void window.api.questions
         .generate(nextConfig)
@@ -276,7 +321,7 @@ export const useQuizStore = create<QuizState>((set, get) => {
       if (!selection) return
       // A failed review retries the review — it must not quietly turn into an AI round.
       if (mode === 'review') await get().startReview(selection)
-      else await get().start(selection)
+      else await get().start(selection, get().examFocus)
     },
 
     /**

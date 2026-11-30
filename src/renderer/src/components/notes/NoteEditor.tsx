@@ -15,11 +15,12 @@ import {
   LuPin,
   LuPinOff,
   LuShare,
+  LuSparkles,
   LuTrash2,
   LuX
 } from 'react-icons/lu'
 import { createQueue } from '@shared/queue'
-import type { Note, NoteInput } from '@shared/types'
+import type { Note, NoteInput, WritingFeedback } from '@shared/types'
 import { shortDate } from '../../lib/dates'
 import { exportNote, type ExportFormat } from '../../lib/noteExport'
 import {
@@ -35,10 +36,14 @@ import {
   type NoteFile
 } from '../../lib/noteFiles'
 import { ipcErrorMessage } from '../../store/ipcError'
+import { useMaturaStore } from '../../store/useMaturaStore'
+import { useNavStore } from '../../store/useNavStore'
 import { useNotesStore } from '../../store/useNotesStore'
+import { refreshUsage } from '../../store/useUsageStore'
 import { gradientFill, iconButton, kicker } from '../../theme/styles'
 import ConfirmDelete from '../ConfirmDelete'
 import PopMenu, { type PopMenuItem } from '../PopMenu'
+import EssayFeedback from './EssayFeedback'
 import type { EditorApi } from './MarkdownEditor'
 
 // The editor and everything it brings (ProseMirror, CodeMirror, KaTeX) load on first use.
@@ -275,6 +280,7 @@ export default function NoteEditor({
   const [exportAt, setExportAt] = useState<{ x: number; y: number } | null>(null)
   const [dropping, setDropping] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [feedback, setFeedback] = useState<WritingFeedback | null>(null)
 
   /** The note's id once it exists in the cloud. */
   const id = useRef(note?.id ?? null)
@@ -509,6 +515,27 @@ export default function NoteEditor({
     return isAttachment(url) || isPcFile(url) ? url : null
   }
 
+  // A note linked to a Matura essay task ("Piši v zapiske") can be assessed against its criteria.
+  const catalog = useMaturaStore((state) => state.catalog)
+  const maturaId = useMemo(() => /\]\(matura:([a-z]{3}-[\d-]+)\)/.exec(body)?.[1], [body])
+  const essayTask = maturaId ? catalog?.tasks.find((task) => task.id === maturaId && task.kind === 'essay') : undefined
+  useEffect(() => {
+    if (maturaId && !catalog && useMaturaStore.getState().loading === 'idle') void useMaturaStore.getState().load()
+  }, [maturaId, catalog])
+
+  async function assess(): Promise<void> {
+    if (!essayTask) return
+    await flush()
+    setBusy('Ocenjujem esej po merilih…')
+    await run(async () => {
+      // The essay alone: without the link back to its task.
+      const text = markdownToText(current().body.replace(/\[[^\]]*\]\(matura:[^)]+\)/g, ''))
+      setFeedback(await window.api.matura.feedback(essayTask.id, text))
+      refreshUsage()
+    })
+    setBusy(null)
+  }
+
   const fileList = useMemo(() => noteFiles(body), [body])
   const tasks = useMemo(() => taskCount(body), [body])
   const words = useMemo(() => markdownToText(body).split(/\s+/).filter(Boolean).length, [body])
@@ -611,6 +638,18 @@ export default function NoteEditor({
           >
             {note?.pinned ? <LuPinOff /> : <LuPin />}
           </IconButton>
+          {essayTask && (
+            <IconButton
+              aria-label="Assess essay"
+              title="Oceni esej po uradnih merilih (AI)"
+              {...toolButton}
+              color="app.accent"
+              disabled={Boolean(busy)}
+              onClick={() => void assess()}
+            >
+              <LuSparkles />
+            </IconButton>
+          )}
           <IconButton
             aria-label="Attach a file"
             title="Attach a file — a copy is stored with the note"
@@ -722,11 +761,21 @@ export default function NoteEditor({
               )}
             </Flex>
 
+            {feedback && <EssayFeedback feedback={feedback} onClose={() => setFeedback(null)} />}
+
             <Box
               className={files ? undefined : 'note-no-pc'}
               // Notes mix Slovenian and English: the spellchecker would underline half of every line.
               spellCheck={false}
               onClick={(event) => {
+                // A Matura task: opens in its tab.
+                const task = (event.target as Element).closest?.('a[data-href^="matura:"]')?.getAttribute('data-href')
+                if (task) {
+                  event.preventDefault()
+                  useNavStore.getState().setTab('matura')
+                  void useMaturaStore.getState().openTask(task.slice('matura:'.length))
+                  return
+                }
                 const url = fileLinkAt(event.target)
                 if (url) {
                   event.preventDefault()

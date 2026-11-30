@@ -5,6 +5,7 @@ import type { QuizQuestion } from '@shared/types'
 import { fadeUp, pop, rest, shake } from '../theme/motion'
 import { primaryButton } from '../theme/styles'
 import RichText from './RichText'
+import SaveToNote from './SaveToNote'
 
 interface Props {
   question: QuizQuestion
@@ -13,6 +14,8 @@ interface Props {
   onChoose: (index: number) => void
   onNext: () => void
   isLast: boolean
+  /** "Matematika · 2. letnik gimnazije", for a question saved to a note. */
+  context?: string
 }
 
 const LETTERS = ['A', 'B', 'C', 'D']
@@ -22,7 +25,7 @@ const LETTERS = ['A', 'B', 'C', 'D']
  * the explanation and the Naprej button. The counter and progress live in the
  * tab, so they hold still while each question slides across.
  */
-export default function QuizQuestionCard({ question, chosen, onChoose, onNext, isLast }: Props): React.JSX.Element {
+export default function QuizQuestionCard({ question, chosen, onChoose, onNext, isLast, context }: Props): React.JSX.Element {
   const answered = chosen !== undefined
   const correct = chosen === question.pravilen
 
@@ -156,6 +159,21 @@ export default function QuizQuestionCard({ question, chosen, onChoose, onNext, i
               <RichText text={question.razlaga} />
             </Text>
           </Box>
+          <Flex justify="flex-end" mt="1.5">
+            <SaveToNote
+              sl
+              markdown={() =>
+                [
+                  `**${question.vprasanje}**`,
+                  `Pravilno: ${question.odgovori[question.pravilen]}${
+                    correct ? '' : ` · moj odgovor: ${question.odgovori[chosen ?? 0]}`
+                  }`,
+                  question.razlaga,
+                  `*${[context, question.tema].filter(Boolean).join(' · ')}*`
+                ].join('\n\n')
+              }
+            />
+          </Flex>
         </motion.div>
       )}
 

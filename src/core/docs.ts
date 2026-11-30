@@ -44,4 +44,4 @@ export function memoryDocs(): Docs & { store: Map<string, unknown> } {
 }
 
 /** The document names, one per former file. */
-export const DOC_NAMES = ['interests', 'daily', 'questions', 'quiz-history', 'usage', 'settings', 'matura-history', 'notes'] as const
+export const DOC_NAMES = ['interests', 'daily', 'questions', 'quiz-history', 'usage', 'settings', 'matura-history', 'notes', 'exams', 'matura-mocks', 'focus', 'geo-history', 'brand-history', 'meat-history', 'bird-history', 'flower-history'] as const

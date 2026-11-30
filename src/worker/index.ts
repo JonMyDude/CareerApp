@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { setTimeZone } from '@shared/date'
 import { setDocs } from '../core/docs'
-import { CONTENT_OPS } from '../core/matura'
+import { CONTENT_OPS, setAssets } from '../core/matura'
 import { runOp } from '../core/ops'
 import { setFallbackApiKey } from '../core/settings'
 import { verifyAccessToken } from './access'
@@ -42,6 +42,8 @@ export class UserData extends DurableObject<Env> {
       }
     })
     setFallbackApiKey(env.GEMINI_API_KEY)
+    // The tutor reads the papers' pages to send them to Gemini.
+    setAssets(env.ASSETS)
   }
 
   async call(channel: string, args: unknown[], timeZone: string | null): Promise<unknown> {

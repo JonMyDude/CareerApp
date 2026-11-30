@@ -2,21 +2,27 @@ import { useEffect, useState } from 'react'
 import { Box, Button, chakra, Flex, Input, Spinner, Stack, Text } from '@chakra-ui/react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
+  LuArrowLeft,
+  LuArrowRight,
   LuBookOpen,
   LuCalculator,
   LuChevronDown,
   LuEye,
   LuFileText,
   LuHistory,
+  LuNotebookPen,
   LuPlay,
   LuRefreshCw,
   LuRotateCcw,
+  LuSend,
   LuSkipForward,
   LuSquare,
   LuX
 } from 'react-icons/lu'
 import {
+  GRADE_LABELS,
   isMissed,
+  mockGrade,
   sittingLabel,
   taskLabel,
   type MaturaSubject,
@@ -25,9 +31,11 @@ import {
 import BoardCard from '../components/Blackboard'
 import Calculator from '../components/Calculator'
 import ErrorBanner from '../components/ErrorBanner'
+import MaturaHints from '../components/MaturaHints'
 import MaturaImages, { preloadMaturaImages } from '../components/MaturaImages'
 import MaturaSetup from '../components/MaturaSetup'
 import Page, { SectionTitle } from '../components/Page'
+import SaveToNote from '../components/SaveToNote'
 import QuizProgress from '../components/QuizProgress'
 import { isActivatableButton, isTypingTarget } from '../lib/hotkeys'
 import { percent, tock } from '../lib/quizStats'
@@ -35,6 +43,7 @@ import { useBoardStore } from '../store/useBoardStore'
 import { useCalculatorStore } from '../store/useCalculatorStore'
 import { useMaturaStore } from '../store/useMaturaStore'
 import { useNavStore } from '../store/useNavStore'
+import { useNotesStore } from '../store/useNotesStore'
 import { crossfade, fadeUp, slideAcross } from '../theme/motion'
 import { card, field, kicker, primaryButton, quietButton, secondaryButton } from '../theme/styles'
 
@@ -51,13 +60,18 @@ const CONTEXT_LABEL = { mat: 'Formule', slo: 'Besedilo', ang: 'Besedilo', rac: '
 /** Subjects whose exam allows a pocket calculator. */
 const usesCalculator = (subject: MaturaSubject): boolean => subject === 'mat' || subject === 'rac'
 
-/** Counts down the pola's writing time; past zero it says so but lets you finish. */
+/**
+ * Counts down the pola's writing time; past zero it says so but lets you
+ * finish — unless `onTimeUp` is given, as a mock exam's is: then time's up.
+ */
 function Countdown({
   startedAt,
-  minutes
+  minutes,
+  onTimeUp
 }: {
   startedAt: number
   minutes: number
+  onTimeUp?: () => void
 }): React.JSX.Element {
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -66,6 +80,9 @@ function Countdown({
   }, [])
   const left = Math.round((startedAt + minutes * 60_000 - now) / 1000)
   const over = left <= 0
+  useEffect(() => {
+    if (over) onTimeUp?.()
+  }, [over, onTimeUp])
   const clock = `${Math.floor(Math.abs(left) / 60)}:${String(Math.abs(left) % 60).padStart(2, '0')}`
   return (
     <Text
@@ -243,6 +260,22 @@ function Listening({
   )
 }
 
+/**
+ * An essay is written in a note: the one already linked to this task, or a
+ * new one starting with the link back. In Notes it can then be assessed.
+ */
+async function writeInNotes(task: MaturaTask, label: string): Promise<void> {
+  const notes = useNotesStore.getState()
+  const link = `](matura:${task.id})`
+  const existing = notes.notes.find((note) => note.body.includes(link))
+  if (existing) return notes.openNote(existing.id)
+  const note = await notes.save(null, {
+    title: `${label} · ${sittingLabel(task)}`.slice(0, 120),
+    body: `[Naloga: ${label} · ${sittingLabel(task)}${link}\n\n`
+  })
+  notes.openNote(note.id)
+}
+
 function TaskScreen({ task }: { task: MaturaTask }): React.JSX.Element {
   const {
     tasks,
@@ -255,9 +288,15 @@ function TaskScreen({ task }: { task: MaturaTask }): React.JSX.Element {
     reveal,
     score,
     skip,
-    endRound
+    endRound,
+    phase,
+    limit,
+    goTo,
+    handIn
   } = useMaturaStore()
   const [contextOpen, setContextOpen] = useState(false)
+  const [confirmingHandIn, setConfirmingHandIn] = useState(false)
+  const writing = phase === 'writing'
   const calculatorOpen = useCalculatorStore((state) => state.open)
   const sheetHeight = useCalculatorStore((state) => state.sheetHeight)
   const essay = task.kind === 'essay'
@@ -297,10 +336,12 @@ function TaskScreen({ task }: { task: MaturaTask }): React.JSX.Element {
       <Page
         eyebrow={
           <span data-matura-context>
+            {phase ? 'Poskusna matura · ' : ''}
             {sittingLabel(task)}
             {task.subject === 'slo' || task.subject === 'ang'
               ? ` · ${task.pola}. izpitna pola`
               : ''}
+            {phase === 'scoring' ? ' · ocenjevanje' : ''}
           </span>
         }
         title={
@@ -313,9 +354,43 @@ function TaskScreen({ task }: { task: MaturaTask }): React.JSX.Element {
         }
         actions={
           <Flex align="center" gap="3">
-            {(params.mode === 'pola' || essay) && timed && startedAt && task.minutes && (
-              <Countdown startedAt={startedAt} minutes={task.minutes} />
+            {writing && startedAt ? (
+              <Countdown startedAt={startedAt} minutes={limit} onTimeUp={handIn} />
+            ) : (
+              !phase &&
+              (params.mode === 'pola' || essay) &&
+              timed &&
+              startedAt &&
+              task.minutes && <Countdown startedAt={startedAt} minutes={task.minutes} />
             )}
+            {writing &&
+              (confirmingHandIn ? (
+                <Flex align="center" gap="1">
+                  <Text fontSize="13px" color="app.textMuted" mr="1">
+                    Oddaš polo?
+                  </Text>
+                  <Button h="32px" px="3" fontSize="13px" {...primaryButton} borderRadius="8px" onClick={handIn}>
+                    Oddaj
+                  </Button>
+                  <Button h="32px" px="3" fontSize="13px" {...quietButton} onClick={() => setConfirmingHandIn(false)}>
+                    Ne
+                  </Button>
+                </Flex>
+              ) : (
+                <Button
+                  h="32px"
+                  px="3"
+                  gap="1.5"
+                  fontSize="13px"
+                  {...secondaryButton}
+                  borderRadius="8px"
+                  title="Konec pisanja: potem oceniš vsako nalogo po uradnih navodilih"
+                  onClick={() => setConfirmingHandIn(true)}
+                >
+                  <LuSend /> Oddaj polo
+                </Button>
+              ))}
+            {!writing && (
             <Button
               h="32px"
               px="3"
@@ -330,10 +405,39 @@ function TaskScreen({ task }: { task: MaturaTask }): React.JSX.Element {
             >
               <LuX /> Končaj
             </Button>
+            )}
           </Flex>
         }
         aside={
           <>
+            {writing && (
+              <Box {...card} p="5" data-mock-tasks>
+                <Text {...kicker} mb="3">
+                  Naloge
+                </Text>
+                <Flex gap="1.5" wrap="wrap">
+                  {tasks.map((item, position) => (
+                    <Button
+                      key={item.id}
+                      h="34px"
+                      minW="34px"
+                      px="2"
+                      fontSize="13px"
+                      {...(position === index ? primaryButton : secondaryButton)}
+                      aria-current={position === index ? 'step' : undefined}
+                      title={capitalised(taskLabel(item))}
+                      onClick={() => goTo(position)}
+                    >
+                      {position + 1}
+                    </Button>
+                  ))}
+                </Flex>
+                <Text mt="3" fontSize="12px" color="app.textFaint">
+                  Rešuj v poljubnem vrstnem redu. Rešitve se pokažejo, ko oddaš polo ali poteče čas.
+                </Text>
+              </Box>
+            )}
+            {!writing && (
             <Box {...card} p="5" data-matura-round>
               <Text {...kicker} mb="3">
                 Ta krog
@@ -355,6 +459,7 @@ function TaskScreen({ task }: { task: MaturaTask }): React.JSX.Element {
                 Naloga {index + 1} od {tasks.length}
               </Text>
             </Box>
+            )}
             <BoardCard boardId={`matura:${task.id}`} tab="matura" calculator={usesCalculator(task.subject)} />
           </>
         }
@@ -410,29 +515,88 @@ function TaskScreen({ task }: { task: MaturaTask }): React.JSX.Element {
                   <Listening key={task.id} transcript={task.transcript} revealed={revealed} />
                 )}
 
+                {/* No help in a mock: it's exam conditions. */}
+                {!revealed && !phase && <MaturaHints key={task.id} task={task} />}
+
+                {!writing && (
+                  <Flex align="center" gap="2" wrap="wrap">
+                    {essay && (
+                      <Button
+                        h="32px"
+                        px="2.5"
+                        gap="1.5"
+                        fontSize="13px"
+                        {...quietButton}
+                        title="Napiši esej v zapiskih; tam ga lahko oceni AI po uradnih merilih"
+                        onClick={() => void writeInNotes(task, label).catch(() => {})}
+                      >
+                        <LuNotebookPen /> Piši v zapiske
+                      </Button>
+                    )}
+                    <SaveToNote
+                      key={task.id}
+                      sl
+                      markdown={() => {
+                        const attempt = useMaturaStore.getState().history[task.id]
+                        const score = attempt ? ` — zadnjič ${attempt.last}/${attempt.max} ${tock(attempt.max)}` : ''
+                        return `[${sittingLabel(task)} · ${label}](matura:${task.id})${score}`
+                      }}
+                    />
+                  </Flex>
+                )}
+
                 {!revealed ? (
                   <Flex gap="2" wrap="wrap">
-                    <Button
-                      h="42px"
-                      px="5"
-                      gap="2"
-                      fontSize="14px"
-                      {...primaryButton}
-                      onClick={reveal}
-                    >
-                      <LuEye /> {essay ? 'Pokaži merila' : 'Pokaži rešitev'}
-                    </Button>
-                    <Button
-                      h="42px"
-                      px="4"
-                      gap="2"
-                      fontSize="14px"
-                      {...quietButton}
-                      onClick={skip}
-                      title="Ne štej te naloge"
-                    >
-                      <LuSkipForward /> Preskoči
-                    </Button>
+                    {writing ? (
+                      <>
+                        <Button
+                          h="42px"
+                          px="4"
+                          gap="2"
+                          fontSize="14px"
+                          {...secondaryButton}
+                          disabled={index === 0}
+                          onClick={() => goTo(index - 1)}
+                        >
+                          <LuArrowLeft /> Prejšnja
+                        </Button>
+                        <Button
+                          h="42px"
+                          px="5"
+                          gap="2"
+                          fontSize="14px"
+                          {...primaryButton}
+                          disabled={index + 1 === tasks.length}
+                          onClick={() => goTo(index + 1)}
+                        >
+                          Naslednja <LuArrowRight />
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button
+                          h="42px"
+                          px="5"
+                          gap="2"
+                          fontSize="14px"
+                          {...primaryButton}
+                          onClick={reveal}
+                        >
+                          <LuEye /> {essay ? 'Pokaži merila' : 'Pokaži rešitev'}
+                        </Button>
+                        <Button
+                          h="42px"
+                          px="4"
+                          gap="2"
+                          fontSize="14px"
+                          {...quietButton}
+                          onClick={skip}
+                          title="Ne štej te naloge"
+                        >
+                          <LuSkipForward /> Preskoči
+                        </Button>
+                      </>
+                    )}
                     {usesCalculator(task.subject) && (
                       <Button
                         h="42px"
@@ -491,8 +655,64 @@ function TaskScreen({ task }: { task: MaturaTask }): React.JSX.Element {
   )
 }
 
+/** A mock's grade, how long it took, and where the points went. */
+function MockResult(): React.JSX.Element | null {
+  const result = useMaturaStore((state) => state.mockResult)
+  const tasks = useMaturaStore((state) => state.tasks)
+  const scores = useMaturaStore((state) => state.scores)
+  if (!result) return null
+  const grade = mockGrade(result.points, result.max)
+  // The tasks that cost the most points.
+  const lost = tasks
+    .map((task, position) => ({ task, lost: task.points - (scores[position] ?? 0) }))
+    .filter((row) => row.lost > 0)
+    .sort((a, b) => b.lost - a.lost)
+    .slice(0, 3)
+  return (
+    <Stack {...card} gap="4" p="6" data-mock-result>
+      <Flex align="center" gap="5" wrap="wrap">
+        <Flex
+          direction="column"
+          align="center"
+          justify="center"
+          boxSize="88px"
+          borderRadius="full"
+          bg={grade >= 2 ? 'app.successSubtle' : 'app.dangerSubtle'}
+          color={grade >= 2 ? 'app.success' : 'app.danger'}
+          flexShrink="0"
+        >
+          <Text fontSize="36px" fontWeight="800" lineHeight="1">
+            {grade}
+          </Text>
+          <Text fontSize="11px" fontWeight="600">
+            {GRADE_LABELS[grade]}
+          </Text>
+        </Flex>
+        <Box flex="1" minW="200px">
+          <Text fontSize="15px" fontWeight="700" color="app.text">
+            Poskusna matura: {percent(result.points, result.max)}
+          </Text>
+          <Text fontSize="13px" color="app.textMuted">
+            Oddano po {result.minutes} od {result.limit} minut.
+          </Text>
+          {lost.length > 0 && (
+            <Text mt="1.5" fontSize="13px" color="app.textMuted">
+              Največ točk je šlo pri:{' '}
+              {lost.map((row) => `${taskLabel(row.task)} (−${row.lost})`).join(', ')}.
+            </Text>
+          )}
+        </Box>
+      </Flex>
+      <Text fontSize="12px" color="app.textFaint">
+        Ocena je ocenjena po običajni šolski lestvici (50, 63, 76 in 89 % točk). Prave meje določi Državni izpitni
+        center za vsak predmet in rok posebej, končna ocena pa združi vse pole.
+      </Text>
+    </Stack>
+  )
+}
+
 function FinishedScreen(): React.JSX.Element {
-  const { tasks, scores, history, params, start, startTasks, setParams, reset } = useMaturaStore()
+  const { tasks, scores, history, params, start, startTasks, setParams, reset, mockResult } = useMaturaStore()
   const scored = tasks.filter((_, position) => typeof scores[position] === 'number')
   const points = scored.reduce((sum, task) => sum + (scores[tasks.indexOf(task)] ?? 0), 0)
   const max = scored.reduce((sum, task) => sum + task.points, 0)
@@ -500,7 +720,7 @@ function FinishedScreen(): React.JSX.Element {
 
   return (
     <Page
-      eyebrow={tasks[0] ? sittingLabel(tasks[0]).split(' · ')[0] : 'Matura'}
+      eyebrow={tasks[0] ? `${mockResult ? 'Poskusna matura · ' : ''}${sittingLabel(tasks[0]).split(' · ')[0]}` : 'Matura'}
       title={
         <Box as="span" fontVariantNumeric="tabular-nums">
           {points}{' '}
@@ -511,6 +731,7 @@ function FinishedScreen(): React.JSX.Element {
       }
     >
       <Stack gap="6">
+        <MockResult />
         <Box {...card} overflow="hidden">
           {tasks.map((task, position) => {
             const value = scores[position]

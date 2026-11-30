@@ -3,7 +3,9 @@ import { Box, Button, Flex, Grid, Stack, Text } from '@chakra-ui/react'
 import { LuHistory, LuPenLine, LuPlay } from 'react-icons/lu'
 import {
   filterTasks,
+  GRADE_LABELS,
   isMissed,
+  mockGrade,
   ROK_LABELS,
   sittingKey,
   SUBJECT_LABELS,
@@ -31,7 +33,10 @@ const MODES: { value: MaturaMode; label: string }[] = [
   { value: 'missed', label: 'Ponovi zgrešene' }
 ]
 
-const COUNTS = [1, 3, 5, 10].map((count) => ({ value: String(count), label: String(count) }))
+const COUNTS = [1, 3, 5, 10].map((count) => ({
+  value: String(count),
+  label: String(count)
+}))
 
 const unique = <T,>(values: T[]): T[] => [...new Set(values)]
 
@@ -70,12 +75,7 @@ function ProgressPanel({ tasks }: { tasks: MaturaTask[] }): React.JSX.Element | 
               </Text>
             </Flex>
             <Box h="5px" borderRadius="full" bg="app.border" overflow="hidden">
-              <Box
-                h="full"
-                borderRadius="full"
-                bg="app.success"
-                w={`${row.max ? (row.scored / row.max) * 100 : 0}%`}
-              />
+              <Box h="full" borderRadius="full" bg="app.success" w={`${row.max ? (row.scored / row.max) * 100 : 0}%`} />
             </Box>
             <Text mt="1" color="app.textFaint">
               {row.tried} od {row.total} {nalog(row.total)} · {row.missed} zgrešenih
@@ -86,6 +86,56 @@ function ProgressPanel({ tasks }: { tasks: MaturaTask[] }): React.JSX.Element | 
       <Box mt="4">
         <ResetMaturaProgress />
       </Box>
+    </Box>
+  )
+}
+
+/** The subject's mock exams, newest first, each with its grade and how it compares to the one before. */
+function MocksPanel(): React.JSX.Element | null {
+  const mocks = useMaturaStore((state) => state.mocks)
+  const subject = useMaturaStore((state) => state.params.subject)
+  const own = mocks.filter((mock) => mock.subject === subject)
+  if (own.length === 0) return null
+  const rows = own.slice(-5).reverse()
+  return (
+    <Box {...card} p="5" data-matura-mocks>
+      <Text {...kicker} mb="3">
+        Poskusne mature
+      </Text>
+      <Stack gap="2.5">
+        {rows.map((mock, position) => {
+          const share = Math.round((mock.points / mock.max) * 100)
+          const before = rows[position + 1]
+          const change = before ? share - Math.round((before.points / before.max) * 100) : 0
+          const [year, rok] = mock.sitting.split('-').map(Number)
+          const grade = mockGrade(mock.points, mock.max)
+          return (
+            <Flex key={mock.id || mock.at} justify="space-between" gap="2" fontSize="12px">
+              <Box minW="0">
+                <Text color="app.text" truncate>
+                  {ROK_LABELS[rok]} {year}
+                  {mock.pola ? ` · ${mock.pola}. pola` : ''}
+                </Text>
+                <Text color="app.textFaint">
+                  {new Date(mock.at).toLocaleDateString('sl-SI', {
+                    day: 'numeric',
+                    month: 'short'
+                  })}{' '}
+                  · {mock.minutes}/{mock.limit} min
+                </Text>
+              </Box>
+              <Box textAlign="right" flexShrink="0">
+                <Text color="app.text" fontWeight="700" fontVariantNumeric="tabular-nums">
+                  {share} % · {grade}
+                </Text>
+                <Text color={change > 0 ? 'app.success' : change < 0 ? 'app.danger' : 'app.textFaint'}>
+                  {before ? `${change > 0 ? '+' : ''}${change} %` : GRADE_LABELS[grade]}
+                </Text>
+              </Box>
+            </Flex>
+          )
+        })}
+      </Stack>
     </Box>
   )
 }
@@ -102,21 +152,15 @@ function EssayMenu(): React.JSX.Element | null {
   const timed = useMaturaStore((state) => state.timed)
   const setTimed = useMaturaStore((state) => state.setTimed)
   const startTasks = useMaturaStore((state) => state.startTasks)
-  const essays = (catalog?.tasks ?? []).filter(
-    (task) => task.subject === subject && task.kind === 'essay'
-  )
+  const essays = (catalog?.tasks ?? []).filter((task) => task.subject === subject && task.kind === 'essay')
   const sittings = unique(essays.map(sittingKey)).sort((a, b) => b.localeCompare(a))
   // The newest sitting not written yet, until one is picked.
   const [picked, setPicked] = useState('')
   const sitting = sittings.includes(picked)
     ? picked
-    : (sittings.find((key) =>
-        essays.every((task) => sittingKey(task) !== key || !history[task.id])
-      ) ?? sittings[0])
+    : (sittings.find((key) => essays.every((task) => sittingKey(task) !== key || !history[task.id])) ?? sittings[0])
   if (!sitting) return null
-  const shown = essays
-    .filter((task) => sittingKey(task) === sitting)
-    .sort((a, b) => a.number - b.number)
+  const shown = essays.filter((task) => sittingKey(task) === sitting).sort((a, b) => a.number - b.number)
 
   return (
     <Stack {...card} gap="4" p="6" data-matura-essays>
@@ -137,7 +181,10 @@ function EssayMenu(): React.JSX.Element | null {
           options={sittings.map((key) => {
             const [year, rok] = key.split('-').map(Number)
             const done = essays.some((task) => sittingKey(task) === key && history[task.id])
-            return { value: key, label: `${ROK_LABELS[rok]} ${year}${done ? ' ✓' : ''}` }
+            return {
+              value: key,
+              label: `${ROK_LABELS[rok]} ${year}${done ? ' ✓' : ''}`
+            }
           })}
           onChange={setPicked}
         />
@@ -152,14 +199,7 @@ function EssayMenu(): React.JSX.Element | null {
         {shown.map((task) => {
           const attempt = history[task.id]
           return (
-            <Flex
-              key={task.id}
-              align="center"
-              justify="space-between"
-              gap="3"
-              py="1"
-              data-essay={task.id}
-            >
+            <Flex key={task.id} align="center" justify="space-between" gap="3" py="1" data-essay={task.id}>
               <Box minW="0">
                 <Text fontSize="14px" fontWeight="600" color="app.text">
                   {task.title}
@@ -195,8 +235,10 @@ export default function MaturaSetup(): React.JSX.Element {
   const history = useMaturaStore((state) => state.history)
   const params = useMaturaStore((state) => state.params)
   const timed = useMaturaStore((state) => state.timed)
+  const mock = useMaturaStore((state) => state.mock)
   const setParams = useMaturaStore((state) => state.setParams)
   const setTimed = useMaturaStore((state) => state.setTimed)
+  const setMock = useMaturaStore((state) => state.setMock)
   const start = useMaturaStore((state) => state.start)
 
   const all = catalog?.tasks ?? []
@@ -212,7 +254,10 @@ export default function MaturaSetup(): React.JSX.Element {
   const available = params.mode === 'missed' ? missed.length : pool.length
   const minutes = pool[0]?.minutes ?? null
 
-  const yearOptions = years.map((year) => ({ value: String(year), label: String(year) }))
+  const yearOptions = years.map((year) => ({
+    value: String(year),
+    label: String(year)
+  }))
   const summary =
     params.mode === 'pola'
       ? `${pool.length} ${nalog(pool.length)} · ${pool.reduce((sum, task) => sum + task.points, 0)} točk${minutes ? ` · ${minutes} minut` : ''}`
@@ -227,13 +272,18 @@ export default function MaturaSetup(): React.JSX.Element {
     <Page
       eyebrow="Poklicna matura"
       title="Naloge iz preteklih izpitnih pol"
-      aside={<ProgressPanel tasks={all} />}
+      aside={
+        <>
+          <MocksPanel />
+          <ProgressPanel tasks={all} />
+        </>
+      }
     >
       <Stack gap="5">
         <Stack {...card} gap="5" p="6">
           <Text fontSize="14px" color="app.textMuted">
-            Prave naloge iz pol Državnega izpitnega centra, ena za drugo. Rešiš jo na papir,
-            pogledaš uradno rešitev in si sam vpišeš točke.
+            Prave naloge iz pol Državnega izpitnega centra, ena za drugo. Rešiš jo na papir, pogledaš uradno rešitev in
+            si sam vpišeš točke.
           </Text>
 
           {/* Four subjects don't fit a phone's width in a row: a dropdown there. */}
@@ -251,7 +301,11 @@ export default function MaturaSetup(): React.JSX.Element {
               value={params.subject}
               options={SUBJECTS}
               onChange={(subject) =>
-                setParams({ subject: subject as MaturaSubject, pola: 0, sitting: '' })
+                setParams({
+                  subject: subject as MaturaSubject,
+                  pola: 0,
+                  sitting: ''
+                })
               }
             />
           </Box>
@@ -292,7 +346,10 @@ export default function MaturaSetup(): React.JSX.Element {
                     value={sitting}
                     options={sittings.map((key) => {
                       const [year, rok] = key.split('-').map(Number)
-                      return { value: key, label: `${ROK_LABELS[rok]} ${year}` }
+                      return {
+                        value: key,
+                        label: `${ROK_LABELS[rok]} ${year}`
+                      }
                     })}
                     onChange={(value) => setParams({ sitting: value })}
                   />
@@ -302,10 +359,23 @@ export default function MaturaSetup(): React.JSX.Element {
                         Merim čas
                       </Text>
                       <Text fontSize="12px" color="app.textFaint">
-                        Odštevanje {minutes ? `${minutes} minut, ` : ''}kot na izpitu.
+                        {mock
+                          ? 'Poskusna matura vedno meri čas.'
+                          : `Odštevanje ${minutes ? `${minutes} minut, ` : ''}kot na izpitu.`}
                       </Text>
                     </Box>
-                    <ToggleSwitch label="Merim čas" checked={timed} onChange={setTimed} />
+                    <ToggleSwitch label="Merim čas" checked={timed || mock} disabled={mock} onChange={setTimed} />
+                  </Flex>
+                  <Flex align="center" justify="space-between" gap="4">
+                    <Box>
+                      <Text fontSize="14px" fontWeight="600" color="app.text">
+                        Poskusna matura
+                      </Text>
+                      <Text fontSize="12px" color="app.textFaint">
+                        Kot na izpitu: rešitve šele, ko oddaš ali poteče čas. Na koncu točke, ocena in čas.
+                      </Text>
+                    </Box>
+                    <ToggleSwitch label="Poskusna matura" checked={mock} onChange={setMock} />
                   </Flex>
                 </Stack>
               ) : (
@@ -327,7 +397,10 @@ export default function MaturaSetup(): React.JSX.Element {
                     value={String(params.rok)}
                     options={[
                       { value: '0', label: 'Vsi roki' },
-                      ...[1, 2, 3].map((rok) => ({ value: String(rok), label: ROK_LABELS[rok] }))
+                      ...[1, 2, 3].map((rok) => ({
+                        value: String(rok),
+                        label: ROK_LABELS[rok]
+                      }))
                     ]}
                     onChange={(rok) => setParams({ rok: Number(rok) })}
                   />
@@ -354,7 +427,11 @@ export default function MaturaSetup(): React.JSX.Element {
                   onClick={begin}
                 >
                   {params.mode === 'missed' ? <LuHistory /> : <LuPlay />}
-                  {params.mode === 'missed' && available === 0 ? 'Ni zgrešenih nalog' : 'Začni'}
+                  {params.mode === 'missed' && available === 0
+                    ? 'Ni zgrešenih nalog'
+                    : params.mode === 'pola' && mock
+                      ? 'Začni poskusno maturo'
+                      : 'Začni'}
                 </Button>
               </Flex>
             </>

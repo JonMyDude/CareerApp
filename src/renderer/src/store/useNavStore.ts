@@ -8,7 +8,7 @@ import { create } from 'zustand'
  * imports every tab component, and the tabs import this store, so importing it
  * back would make a cycle.
  */
-export type TabId = 'interests' | 'daily' | 'explain' | 'questions' | 'matura' | 'notes' | 'settings'
+export type TabId = 'interests' | 'daily' | 'explain' | 'questions' | 'matura' | 'notes' | 'geo' | 'brand' | 'meat' | 'birds' | 'flowers' | 'settings'
 
 interface NavState {
   tab: TabId

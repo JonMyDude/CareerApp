@@ -1,0 +1,444 @@
+{
+ "brands": [
+  {
+   "id": "galanthus-nivalis",
+   "name": "navadni mali zvonček",
+   "photos": [
+    {
+     "src": "galanthus-nivalis-1.webp",
+     "model": "Galanthus nivalis"
+    }
+   ]
+  },
+  {
+   "id": "leucojum-vernum",
+   "name": "pomladanski veliki zvonček",
+   "photos": [
+    {
+     "src": "leucojum-vernum-1.webp",
+     "model": "Leucojum vernum"
+    }
+   ]
+  },
+  {
+   "id": "crocus-vernus",
+   "name": "pomladanski žafran",
+   "photos": [
+    {
+     "src": "crocus-vernus-1.webp",
+     "model": "Crocus vernus"
+    }
+   ]
+  },
+  {
+   "id": "primula-vulgaris",
+   "name": "trobentica",
+   "photos": [
+    {
+     "src": "primula-vulgaris-1.webp",
+     "model": "Primula vulgaris"
+    }
+   ]
+  },
+  {
+   "id": "primula-veris",
+   "name": "pomladanski jeglič",
+   "photos": [
+    {
+     "src": "primula-veris-1.webp",
+     "model": "Primula veris"
+    }
+   ]
+  },
+  {
+   "id": "taraxacum-officinale",
+   "name": "navadni regrat",
+   "photos": [
+    {
+     "src": "taraxacum-officinale-1.webp",
+     "model": "Taraxacum officinale"
+    }
+   ]
+  },
+  {
+   "id": "bellis-perennis",
+   "name": "marjetica",
+   "photos": [
+    {
+     "src": "bellis-perennis-1.webp",
+     "model": "Bellis perennis"
+    }
+   ]
+  },
+  {
+   "id": "leucanthemum-vulgare",
+   "name": "rana ivanjščica",
+   "photos": [
+    {
+     "src": "leucanthemum-vulgare-1.webp",
+     "model": "Leucanthemum vulgare"
+    }
+   ]
+  },
+  {
+   "id": "papaver-rhoeas",
+   "name": "poljski mak",
+   "photos": [
+    {
+     "src": "papaver-rhoeas-1.webp",
+     "model": "Papaver rhoeas"
+    }
+   ]
+  },
+  {
+   "id": "centaurea-cyanus",
+   "name": "plavica",
+   "photos": [
+    {
+     "src": "centaurea-cyanus-1.webp",
+     "model": "Centaurea cyanus"
+    }
+   ]
+  },
+  {
+   "id": "matricaria-chamomilla",
+   "name": "prava kamilica",
+   "photos": [
+    {
+     "src": "matricaria-chamomilla-1.webp",
+     "model": "Matricaria chamomilla"
+    }
+   ]
+  },
+  {
+   "id": "achillea-millefolium",
+   "name": "navadni rman",
+   "photos": [
+    {
+     "src": "achillea-millefolium-1.webp",
+     "model": "Achillea millefolium"
+    }
+   ]
+  },
+  {
+   "id": "hepatica-nobilis",
+   "name": "navadni jetrnik",
+   "photos": [
+    {
+     "src": "hepatica-nobilis-1.webp",
+     "model": "Hepatica nobilis"
+    }
+   ]
+  },
+  {
+   "id": "anemone-nemorosa",
+   "name": "podlesna vetrnica",
+   "photos": [
+    {
+     "src": "anemone-nemorosa-1.webp",
+     "model": "Anemone nemorosa"
+    }
+   ]
+  },
+  {
+   "id": "convallaria-majalis",
+   "name": "šmarnica",
+   "photos": [
+    {
+     "src": "convallaria-majalis-1.webp",
+     "model": "Convallaria majalis"
+    }
+   ]
+  },
+  {
+   "id": "cyclamen-purpurascens",
+   "name": "navadna ciklama",
+   "photos": [
+    {
+     "src": "cyclamen-purpurascens-1.webp",
+     "model": "Cyclamen purpurascens"
+    }
+   ]
+  },
+  {
+   "id": "helleborus-niger",
+   "name": "črni teloh",
+   "photos": [
+    {
+     "src": "helleborus-niger-1.webp",
+     "model": "Helleborus niger"
+    }
+   ]
+  },
+  {
+   "id": "viola-odorata",
+   "name": "dišeča vijolica",
+   "photos": [
+    {
+     "src": "viola-odorata-1.webp",
+     "model": "Viola odorata"
+    }
+   ]
+  },
+  {
+   "id": "myosotis-scorpioides",
+   "name": "močvirska spominčica",
+   "photos": [
+    {
+     "src": "myosotis-scorpioides-1.webp",
+     "model": "Myosotis scorpioides"
+    }
+   ]
+  },
+  {
+   "id": "caltha-palustris",
+   "name": "navadna kalužnica",
+   "photos": [
+    {
+     "src": "caltha-palustris-1.webp",
+     "model": "Caltha palustris"
+    }
+   ]
+  },
+  {
+   "id": "ranunculus-acris",
+   "name": "ripeča zlatica",
+   "photos": [
+    {
+     "src": "ranunculus-acris-1.webp",
+     "model": "Ranunculus acris"
+    }
+   ]
+  },
+  {
+   "id": "trifolium-pratense",
+   "name": "črna detelja",
+   "photos": [
+    {
+     "src": "trifolium-pratense-1.webp",
+     "model": "Trifolium pratense"
+    }
+   ]
+  },
+  {
+   "id": "lilium-carniolicum",
+   "name": "kranjska lilija",
+   "photos": [
+    {
+     "src": "lilium-carniolicum-1.webp",
+     "model": "Lilium carniolicum"
+    }
+   ]
+  },
+  {
+   "id": "lilium-martagon",
+   "name": "turška lilija",
+   "photos": [
+    {
+     "src": "lilium-martagon-1.webp",
+     "model": "Lilium martagon"
+    }
+   ]
+  },
+  {
+   "id": "gentiana-clusii",
+   "name": "Clusijev svišč",
+   "photos": [
+    {
+     "src": "gentiana-clusii-1.webp",
+     "model": "Gentiana clusii"
+    }
+   ]
+  },
+  {
+   "id": "leontopodium-alpinum",
+   "name": "planika",
+   "photos": [
+    {
+     "src": "leontopodium-alpinum-1.webp",
+     "model": "Leontopodium alpinum"
+    }
+   ]
+  },
+  {
+   "id": "rhododendron-hirsutum",
+   "name": "Dlakavi sleč",
+   "photos": [
+    {
+     "src": "rhododendron-hirsutum-1.webp",
+     "model": "Rhododendron hirsutum"
+    }
+   ]
+  },
+  {
+   "id": "daphne-mezereum",
+   "name": "navadni volčin",
+   "photos": [
+    {
+     "src": "daphne-mezereum-1.webp",
+     "model": "Daphne mezereum"
+    }
+   ]
+  },
+  {
+   "id": "iris-pseudacorus",
+   "name": "vodna perunika",
+   "photos": [
+    {
+     "src": "iris-pseudacorus-1.webp",
+     "model": "Iris pseudacorus"
+    }
+   ]
+  },
+  {
+   "id": "dianthus-carthusianorum",
+   "name": "navadni klinček",
+   "photos": [
+    {
+     "src": "dianthus-carthusianorum-1.webp",
+     "model": "Dianthus carthusianorum"
+    }
+   ]
+  },
+  {
+   "id": "rosa-canina",
+   "name": "navadni šipek",
+   "photos": [
+    {
+     "src": "rosa-canina-1.webp",
+     "model": "Rosa canina"
+    }
+   ]
+  },
+  {
+   "id": "lavandula-angustifolia",
+   "name": "prava sivka",
+   "photos": [
+    {
+     "src": "lavandula-angustifolia-1.webp",
+     "model": "Lavandula angustifolia"
+    }
+   ]
+  },
+  {
+   "id": "calendula-officinalis",
+   "name": "vrtni ognjič",
+   "photos": [
+    {
+     "src": "calendula-officinalis-1.webp",
+     "model": "Calendula officinalis"
+    }
+   ]
+  },
+  {
+   "id": "helianthus-annuus",
+   "name": "navadna sončnica",
+   "photos": [
+    {
+     "src": "helianthus-annuus-1.webp",
+     "model": "Helianthus annuus"
+    }
+   ]
+  },
+  {
+   "id": "hypericum-perforatum",
+   "name": "šentjanževka",
+   "photos": [
+    {
+     "src": "hypericum-perforatum-1.webp",
+     "model": "Hypericum perforatum"
+    }
+   ]
+  },
+  {
+   "id": "symphytum-officinale",
+   "name": "navadni gabez",
+   "photos": [
+    {
+     "src": "symphytum-officinale-1.webp",
+     "model": "Symphytum officinale"
+    }
+   ]
+  },
+  {
+   "id": "campanula-patula",
+   "name": "razprostrta zvončica",
+   "photos": [
+    {
+     "src": "campanula-patula-1.webp",
+     "model": "Campanula patula"
+    }
+   ]
+  },
+  {
+   "id": "salvia-pratensis",
+   "name": "travniška kadulja",
+   "photos": [
+    {
+     "src": "salvia-pratensis-1.webp",
+     "model": "Salvia pratensis"
+    }
+   ]
+  },
+  {
+   "id": "erythronium-dens-canis",
+   "name": "navadni pasji zob",
+   "photos": [
+    {
+     "src": "erythronium-dens-canis-1.webp",
+     "model": "Erythronium dens-canis"
+    }
+   ]
+  },
+  {
+   "id": "scilla-bifolia",
+   "name": "dvolistna morska čebulica",
+   "photos": [
+    {
+     "src": "scilla-bifolia-1.webp",
+     "model": "Scilla bifolia"
+    }
+   ]
+  },
+  {
+   "id": "arnica-montana",
+   "name": "navadna arnika",
+   "photos": [
+    {
+     "src": "arnica-montana-1.webp",
+     "model": "Arnica montana"
+    }
+   ]
+  },
+  {
+   "id": "cichorium-intybus",
+   "name": "navadni potrošnik",
+   "photos": [
+    {
+     "src": "cichorium-intybus-1.webp",
+     "model": "Cichorium intybus"
+    }
+   ]
+  },
+  {
+   "id": "malva-sylvestris",
+   "name": "gozdni slezenovec",
+   "photos": [
+    {
+     "src": "malva-sylvestris-1.webp",
+     "model": "Malva sylvestris"
+    }
+   ]
+  },
+  {
+   "id": "tussilago-farfara",
+   "name": "Navadni lapuh",
+   "photos": [
+    {
+     "src": "tussilago-farfara-1.webp",
+     "model": "Tussilago farfara"
+    }
+   ]
+  }
+ ]
+}

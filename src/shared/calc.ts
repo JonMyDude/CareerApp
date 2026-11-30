@@ -10,7 +10,8 @@
  * straight from it (components/Calculator.tsx).
  *
  * Tokens: digits, "." (shown as a comma), + − × ÷, the postfix % and !, π and e,
- * the openers below, "," between a root's index and its radicand, and ")".
+ * the openers below, "," between a root's index and its radicand (and a
+ * logarithm's base and its argument), and ")".
  */
 
 export const OPENERS = [
@@ -25,7 +26,9 @@ export const OPENERS = [
   'acos(',
   'atan(',
   'ln(',
-  'log('
+  'log(',
+  /** A logarithm with a base of your own: logₐx, base first. */
+  'logb('
 ] as const
 export type Opener = (typeof OPENERS)[number]
 
@@ -47,7 +50,7 @@ export type Angle = 'deg' | 'rad'
 
 /* ---------- Editing ---------- */
 
-/** Where the group opened at `tokens[opener]` ends, and a root's "," between index and radicand. */
+/** Where the group opened at `tokens[opener]` ends, and the "," of a two-box group (ⁿ√, logₐ). */
 export function groupAt(tokens: string[], opener: number): { end: number; comma: number | null } {
   let depth = 0
   let comma: number | null = null
@@ -64,15 +67,18 @@ export function groupAt(tokens: string[], opener: number): { end: number; comma:
   return { end: tokens.length, comma }
 }
 
+/** Groups with two boxes: ⁿ√ (index, radicand) and logₐ (base, argument). */
+const TWO_BOXES = new Set<string>(['root(', 'logb('])
+
 /** A key at the cursor. A group goes in whole, with the cursor inside it; ")" steps out of one. */
 export function insert(expr: Expr, token: string): Expr {
   if (token === ')') return stepOut(expr)
-  const added = token === 'root(' ? ['root(', ',', ')'] : isOpener(token) ? [token, ')'] : [token]
+  const added = TWO_BOXES.has(token) ? [token, ',', ')'] : isOpener(token) ? [token, ')'] : [token]
   const { tokens, cursor } = expr
   return { tokens: [...tokens.slice(0, cursor), ...added, ...tokens.slice(cursor)], cursor: cursor + 1 }
 }
 
-/** Out of the group the cursor is in: from a root's index into its radicand, otherwise past ")". */
+/** Out of the group the cursor is in: from the first box of ⁿ√ or logₐ into the second, otherwise past ")". */
 function stepOut(expr: Expr): Expr {
   const { tokens, cursor } = expr
   let depth = 0
@@ -141,6 +147,16 @@ function root(radicand: number, degree: number): number {
   if (radicand >= 0) return radicand ** (1 / degree)
   if (Number.isInteger(degree) && Math.abs(degree) % 2 === 1) return -((-radicand) ** (1 / degree))
   return fail('Sod koren negativnega števila ni realno število.')
+}
+
+/** logₐx. The base must be positive and not 1, as in school: log₁ x has no value. */
+function logarithm(x: number, base: number): number {
+  if (x <= 0) fail('Logaritem je definiran le za pozitivna števila.')
+  if (base <= 0 || base === 1) fail('Osnova logaritma mora biti pozitivna in različna od 1.')
+  const value = Math.log(x) / Math.log(base)
+  // The division leaves binary noise (log₃ 81 = 4,000000000000001): a whole answer stays whole.
+  const whole = Math.round(value)
+  return Math.abs(value - whole) < 1e-12 * Math.max(1, Math.abs(value)) ? whole : value
 }
 
 /**
@@ -246,6 +262,13 @@ export function evaluate(tokens: string[], angle: Angle): number {
       const radicand = sum()
       closeGroup()
       return root(radicand, degree)
+    }
+    if (token === 'logb(') {
+      const base = sum()
+      if (peek() === ',') at++
+      const x = sum()
+      closeGroup()
+      return logarithm(x, base)
     }
     const x = sum()
     closeGroup()

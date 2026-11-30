@@ -129,6 +129,8 @@ export default function UsageMeter(): React.JSX.Element | null {
               <Row label="Daily suggestion" value={compact(usage.byFeature.daily)} />
               <Row label="Questions" value={compact(usage.byFeature.quiz)} />
               <Row label="Explanations" value={compact(usage.byFeature.explain)} />
+              {/* A cloud from before the tutor existed sends no count for it. */}
+              <Row label="Matura tutor" value={compact(usage.byFeature.tutor ?? 0)} />
             </Box>
 
             <Text fontSize="10px" color="app.textFaint" mt="3" lineHeight="1.5">
